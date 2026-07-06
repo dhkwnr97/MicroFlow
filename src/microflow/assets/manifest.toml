@@ -1,0 +1,50 @@
+# Bundled-artifact manifest for MicroFlow.
+#
+# Each entry under [artifacts.<name>] becomes a ManifestRecord at runtime.
+# The lazy-download path in microflow.embedding.checkpoint reads this file,
+# verifies SHA-256 on every read, and quarantines artifacts that fail.
+#
+# IMPORTANT: this file is the single source of truth for downloadable
+# artifacts. NEVER hand-edit while a download is in flight; the
+# read-after-write check in data-cache-manifest rules will catch mismatched
+# digests.
+#
+# Placeholder entries below use 'PLACEHOLDER_*' digests and example HTTPS
+# URLs. Replace with real values before publishing v0.1.0.
+
+[artifacts.mgm_onnx]
+version = "PLACEHOLDER_VERSION"
+url = "https://huggingface.co/microflow/mgm-onnx/resolve/main/mgm.onnx"
+algorithm = "sha256"
+digest = "PLACEHOLDER_SHA256_64_HEX_DIGEST_FOR_MGM_ONNX_REPLACE_BEFORE_RELEASE"
+bytes = 1
+purpose = "MGM foundation-model embedding (256-dim, ONNX). Lazy-downloaded on first use."
+
+[artifacts.greengenes2_sepp_ref]
+version = "2024.09"
+url = "https://data.qiime2.org/2024.10/common/sepp-refs-gg-13-8.qza"
+algorithm = "sha256"
+digest = "PLACEHOLDER_SHA256_64_HEX_DIGEST_FOR_GG2_REF_QZA_REPLACE_BEFORE_RELEASE"
+bytes = 1
+purpose = "Greengenes2 SEPP reference artifact for QIIME 2 fragment-insertion."
+
+[artifacts.a5_production_checkpoint]
+version = "v0.1.0-placeholder"
+url = "https://huggingface.co/microflow/a5-checkpoint/resolve/main/a5.pt"
+algorithm = "sha256"
+digest = "PLACEHOLDER_SHA256_64_HEX_DIGEST_FOR_A5_CHECKPOINT_REPLACE_BEFORE_RELEASE"
+bytes = 1
+purpose = "Production RFM checkpoint for the headline configuration (row A5)."
+
+# ---------------------------------------------------------------------------
+# Analyst model pinning (v5_05:292)
+# ---------------------------------------------------------------------------
+# The Analyst layer records the *exact* model string used in each run so that
+# rerunning a cached analysis gets the same model even after we bump the
+# default later. The pydantic_ai chain tries `default` first, then
+# `fallback_1`, then `fallback_2`, picking the first provider whose API key
+# is present in the environment after `.env` loading.
+[analyst_model]
+default = "google-gla:gemini-3.0-flash"
+fallback_1 = "anthropic:claude-sonnet-4-6"
+fallback_2 = "openai:gpt-4o"

@@ -1,0 +1,82 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+*.egg-info/
+.eggs/
+build/
+dist/
+.pytest_cache/
+.coverage
+.coverage.*
+htmlcov/
+.mypy_cache/
+.ruff_cache/
+.hypothesis/
+
+# uv / venv
+.venv/
+venv/
+.python-version
+uv.lock
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+.agents/
+.claude/
+AGENTS.md
+CLAUDE.local.md
+CLAUDE.md
+
+# documents
+docs/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# MicroFlow artifacts
+microflow_data/cache/
+microflow_data/processed/
+microflow_data/quarantine/
+# Large immutable / derived data blobs — provenance lives in checksums + the
+# content-hashed manifest.toml SHAs, not in git (raw downloads can be 100s of MB).
+microflow_data/raw/
+microflow_data/embeddings/
+microflow_data/harmonized/
+microflow_data/splits/
+runs/
+!runs/crc_shotgun_multistudy_v1_pilot/
+!runs/ibd_shotgun_multistudy_v1_pilot/
+
+wandb/
+checkpoints/
+*.pt
+*.ckpt
+*.onnx
+intfiles/
+!intfiles/results_ibd_crc_summary.md
+
+# cache
+.mypy_cache/
+.pytest_cache/
+.ruff_cache/
+AutogluonModels/
+
+
+# Secrets
+!.env
+.env.*
+secrets/
+*.key
+*.pem
+
+# Reports (generated)
+report.pdf
+report.html
+artifacts/
