@@ -1,4 +1,4 @@
-<!-- MicroFlow — repository front page. Math: GitHub renders $...$ / $$...$$ via MathJax (\tag supported). Diagram: Mermaid v11. -->
+<!-- MicroFlow — repository front page. Math: block equations use ```math fences (most robust on GitHub); inline math uses $...$. Diagram: Mermaid v11. -->
 
 # MicroFlow
 
@@ -100,63 +100,87 @@ The CRC hits *Parvimonas micra* + *Peptostreptococcus stomatis* + *Fusobacterium
 
 ## Method, math & statistics
 
-**Ground metric.** On a rooted phylogeny with edge (branch) lengths `b_e`, let `Γ(e)` be the leaves below edge `e`. For a relative-abundance vector the cumulative mass below `e` is
+**Ground metric.** On a rooted phylogeny with edge (branch) lengths `b_e`, let `Γ(e)` be the leaves below edge `e`. For a relative-abundance vector the cumulative mass below `e` is (Eq. 1):
 
-$$ p_e \;=\; \sum_{j \in \Gamma(e)} p_j \tag{1} $$
+```math
+p_e = \sum_{j \in \Gamma(e)} p_j
+```
 
-Evans & Matsen (2012) show that **weighted UniFrac equals the tree-Wasserstein-1 distance**:
+Evans & Matsen (2012) show that **weighted UniFrac equals the tree-Wasserstein-1 distance** (Eq. 2):
 
-$$ W_1^{T}(P,Q) \;=\; \sum_{e} b_e \,\bigl\lvert p_e - q_e \bigr\rvert \tag{2} $$
+```math
+W_1^{T}(P,Q) = \sum_{e} b_e \left| p_e - q_e \right|
+```
 
-**The contribution: the per-edge transport flow.** The full optimal coupling on a tree is non-unique, but the *net signed flow across each edge* is uniquely determined by mass conservation:
+**The contribution: the per-edge transport flow.** The full optimal coupling on a tree is non-unique, but the *net signed flow across each edge* is uniquely determined by mass conservation (Eq. 3):
 
-$$ f_e \;=\; p_e - q_e \tag{3} $$
+```math
+f_e = p_e - q_e
+```
 
-with `f_e > 0` meaning the lineage below `e` is enriched in the source (e.g. disease) and `f_e < 0` depleted. Compositional closure makes the root-children flows sum to zero (so "every clade increased" is impossible):
+with `f_e > 0` meaning the lineage below `e` is enriched in the source (e.g. disease) and `f_e < 0` depleted. Compositional closure makes the root-children flows sum to zero (so "every clade increased" is impossible) (Eq. 4):
 
-$$ \sum_{e \,\in\, \text{root-children}} f_e \;=\; 0 \tag{4} $$
+```math
+\sum_{e \in \text{root-children}} f_e = 0
+```
 
-Each edge's contribution to the distance is `w_e`, and these contributions decompose the whole distance exactly:
+Each edge's contribution to the distance is `w_e`, and these contributions decompose the whole distance exactly (Eq. 5):
 
-$$ w_e \;=\; b_e \,\lvert f_e \rvert, \qquad \sum_e w_e \;=\; W_1^{T}(P,Q) \tag{5} $$
+```math
+w_e = b_e \left| f_e \right|, \qquad \sum_e w_e = W_1^{T}(P,Q)
+```
 
-**Biomarker effect size.** For case set `C` and control set `H`, the observed per-edge effect is the difference of mean edge masses:
+**Biomarker effect size.** For case set `C` and control set `H`, the observed per-edge effect is the difference of mean edge masses (Eq. 6):
 
-$$ \hat f_e \;=\; \frac{1}{\lvert C \rvert}\sum_{i \in C} p_e^{(i)} \;-\; \frac{1}{\lvert H \rvert}\sum_{i \in H} q_e^{(i)} \tag{6} $$
+```math
+\hat{f}_e = \frac{1}{|C|}\sum_{i \in C} p_e^{(i)} - \frac{1}{|H|}\sum_{i \in H} q_e^{(i)}
+```
 
-**Significance (cohort-aware).** Labels are permuted **within each cohort** (the analogue of stratified PERMANOVA on UniFrac), preserving per-cohort prevalence. With `B` permutations and `+1` smoothing:
+**Significance (cohort-aware).** Labels are permuted **within each cohort** (the analogue of stratified PERMANOVA on UniFrac), preserving per-cohort prevalence. With `B` permutations and `+1` smoothing (Eq. 7):
 
-$$ \hat p_e \;=\; \frac{1 + \sum_{b=1}^{B} \mathbf{1}\!\left[\, \lvert f_e^{(b)} \rvert \,\ge\, \lvert \hat f_e \rvert \,\right]}{B + 1} \tag{7} $$
+```math
+\hat{p}_e = \frac{1 + \sum_{b=1}^{B} \mathbf{1}\left[ \left| f_e^{(b)} \right| \ge \left| \hat{f}_e \right| \right]}{B + 1}
+```
 
-Multiplicity is controlled across edges by Benjamini–Hochberg:
+Multiplicity is controlled across edges by Benjamini–Hochberg (Eq. 8):
 
-$$ q_{(k)} \;=\; \min_{m \ge k}\, \frac{m}{\text{rank}(m)}\; p_{(m)} \tag{8} $$
+```math
+q_{(k)} = \min_{m \ge k} \frac{m}{\text{rank}(m)} \, p_{(m)}
+```
 
-**Features.** PhILR balances are the single feature coordinate — isometric log-ratio (ilr) on the tree, so each coordinate `y_ℓ` is a normalized log-contrast between the two child clades of internal node `ℓ`:
+**Features.** PhILR balances are the single feature coordinate — isometric log-ratio (ilr) on the tree, so each coordinate `y_ℓ` is a normalized log-contrast between the two child clades of internal node `ℓ` (Eq. 9):
 
-$$ y_{\ell} \;=\; \sqrt{\frac{n_{\ell}^{+}\,n_{\ell}^{-}}{\,n_{\ell}^{+} + n_{\ell}^{-}\,}}\;\, \ln \frac{g\!\left(\text{clade}_{\ell}^{+}\right)}{g\!\left(\text{clade}_{\ell}^{-}\right)} \tag{9} $$
+```math
+y_{\ell} = \sqrt{\frac{n_{\ell}^{+} \, n_{\ell}^{-}}{n_{\ell}^{+} + n_{\ell}^{-}}} \; \ln \frac{g(\text{clade}_{\ell}^{+})}{g(\text{clade}_{\ell}^{-})}
+```
 
 where `g(·)` is the geometric mean and `n^{±}` the tip counts of each child clade. (CLR is an ablation control only.)
 
 **Cross-study leakage safeguard (DEBIAS-M).** Multiplicative per-cohort bias factors are fit on **training cohorts only**, frozen, then applied transductively to the held-out cohort — its labels never enter the fit. Cohort identity is never a model feature (it would leak disease prevalence).
 
-**Evaluation estimand.** The reported number is the expected generalization to an unseen study:
+**Evaluation estimand.** The reported number is the expected generalization to an unseen study (Eq. 10):
 
-$$ \mathbb{E}_{c}\!\left[\, \mathrm{AUROC}\big(f_{D \setminus c},\, c\big) \,\right], \qquad \mathbb{E}_{c}\!\left[\, \mathrm{AUPRC}\big(f_{D \setminus c},\, c\big) \,\right] \tag{10} $$
+```math
+\mathbb{E}_{c}\left[ \mathrm{AUROC}(f_{D \setminus c}, \, c) \right], \qquad \mathbb{E}_{c}\left[ \mathrm{AUPRC}(f_{D \setminus c}, \, c) \right]
+```
 
 estimated by averaging over held-out studies `c`. For AUPRC the per-fold random baseline is the prevalence (base rate), so AUPRC is read as lift over base rate, not vs 0.5.
 
-**Community-level effect size (PERMANOVA).** From the pseudo-`F` on the tree-Wasserstein distance with `g` groups and `N` samples:
+**Community-level effect size (PERMANOVA).** From the pseudo-`F` on the tree-Wasserstein distance with `g` groups and `N` samples (Eq. 11):
 
-$$ R^{2} \;=\; \frac{(g-1)\,F}{(g-1)\,F + (N-g)} \tag{11} $$
+```math
+R^{2} = \frac{(g-1) \, F}{(g-1) \, F + (N-g)}
+```
 
 **Conformal calibration.** Cohort-conditional (Mondrian) split conformal targets marginal coverage `1 − α`; reported with per-cohort empirical coverage and the abstention (non-singleton prediction set) curve.
 
-**How many lineages matter (edge-rank cutoff).** Ranking edges by `w_e` and normalizing the cumulative-contribution curve `S(k)` to `[0,1]`, the Kneedle knee is the rank that maximizes the distance above the diagonal chord:
+**How many lineages matter (edge-rank cutoff).** Ranking edges by `w_e` and normalizing the cumulative-contribution curve `S(k)` to `[0,1]`, the Kneedle knee is the rank that maximizes the distance above the diagonal chord (Eq. 12):
 
-$$ k^{\*} \;=\; \arg\max_{k}\; \Bigl( S(k) - \tfrac{k-1}{\,n-1\,} \Bigr) \tag{12} $$
+```math
+k^{*} = \arg\max_{k} \left( S(k) - \frac{k-1}{n-1} \right)
+```
 
-reported alongside the discrete second-difference (max-curvature) point and the 50/80/90/95 % cumulative-`W_1` ranks (`scripts/edge_rank_cutoff.py`).
+reported alongside the discrete second-difference (max-curvature) point and the 50/80/90/95% cumulative-`W_1` ranks (`scripts/edge_rank_cutoff.py`).
 
 ---
 
