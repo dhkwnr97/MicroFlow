@@ -1,0 +1,20 @@
+{
+  "Disease": {
+    "factor": "Disease",
+    "r2": 0.0119399450347146,
+    "pseudo_f": 13.824359208806806,
+    "p_value": 0.001,
+    "n": 1146,
+    "groups": 2,
+    "permutations": 999
+  },
+  "country": {
+    "factor": "country",
+    "r2": 0.042416644990079896,
+    "pseudo_f": 8.408764694119066,
+    "p_value": 0.001,
+    "n": 1146,
+    "groups": 7,
+    "permutations": 999
+  }
+}

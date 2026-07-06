@@ -50,7 +50,7 @@ microflow_data/raw/
 microflow_data/embeddings/
 microflow_data/harmonized/
 microflow_data/splits/
-runs/
+runs/*
 !runs/crc_shotgun_multistudy_v1_pilot/
 !runs/ibd_shotgun_multistudy_v1_pilot/
 
@@ -59,7 +59,7 @@ checkpoints/
 *.pt
 *.ckpt
 *.onnx
-intfiles/
+intfiles/*
 !intfiles/results_ibd_crc_summary.md
 
 # cache
@@ -70,8 +70,7 @@ AutogluonModels/
 
 
 # Secrets
-!.env
-.env.*
+.env
 secrets/
 *.key
 *.pem
