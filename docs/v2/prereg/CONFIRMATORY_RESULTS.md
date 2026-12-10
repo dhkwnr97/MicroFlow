@@ -1,4 +1,4 @@
-# Confirmatory analysis on the validation half (pre-registered, LOCK.md)
+# Held-out analysis on the validation half (internally pre-specified, LOCK.md)
 
 Run: `runs/atlas_validation_v2.0`. Module tests: studentised permutation $t$, BH over all 14 module tests.
 
@@ -38,3 +38,7 @@ H-1(b), H-2, the joint-$g$ / branch-length-shuffle / leave-one-study-out parts o
   (p = 0.06) or T2D (p = 0.30; T2D also had no overall difference in this half, omnibus p = 0.30).
 * The validation half overlaps studies seen in the exploratory pooled runs (PREREG §1); these are
   replications on held-out studies, not independent confirmation.
+* Wording for the manuscript (v2.1): "the periodontal module rose in colorectal cancer in both halves
+  of the public studies; it also rose in Crohn's disease and, in the held-out half, in Parkinson's
+  disease", not "a CRC-specific signal". A claim of specificity would need a direct test of the
+  difference between diseases, which was not pre-specified.

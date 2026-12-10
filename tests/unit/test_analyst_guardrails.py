@@ -131,7 +131,7 @@ def test_no_api_key_falls_back(run_dir, monkeypatch):
     res = explain_detailed(run_dir, "Disease A")
     assert res.source == "deterministic" and "ANTHROPIC_API_KEY" in res.reason
     assert explain(run_dir, "Disease A") == res.text
-    assert "omnibus permutation test of any difference, p = " in res.text
+    assert "omnibus permutation test" in res.text and "of any difference" in res.text
 
 
 def test_accepted_reply_is_cached(run_dir, GOOD):

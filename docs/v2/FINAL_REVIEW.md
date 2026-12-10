@@ -27,6 +27,9 @@ proof sketch in `METHODS.md` rather than on a numerical test.
 | 15 | The atlas share $S=1-\min_{\lambda\ge0}\lVert f_u-\lambda f_d\rVert_{\mathrm{KR}}/\lVert f_u\rVert_{\mathrm{KR}}$ lies in $[0,1]$, is 1 for a flow compared with itself and 0 for an opposite flow; its permutation p-value is exact conditional on the atlas (§9) | `test_self_comparison_is_exact`, `test_projection_share_bounds_and_sign`, `test_null_is_calibrated_and_detects_alignment` | as claimed |
 | 16 | The van Elteren statistic, its null variance and its permutation p-value are correct (§4.4a) | `test_van_elteren_single_stratum_matches_mann_whitney` (one stratum: $Z$ equals the Mann–Whitney normal score to $10^{-10}$, p equals the exact Mann–Whitney p within Monte Carlo error); `test_van_elteren_two_strata_formula_and_calibration` (closed form; level 0.05 over 300 null datasets with strata of different location) | as claimed |
 | 17 | The technical-signal flag and the taxon stem edge are computed as documented (§4.4b) | `test_technical_flag_and_stem_edges` | as documented (descriptive, not a test) |
+| 18 | (2.1) The studentised stratified rank statistic equals the Brunner–Munzel statistic for one stratum and the stratified closed form for several; it keeps its level under unequal spread (§4.4a) | `test_rank_single_stratum_matches_brunner_munzel_and_mann_whitney`, `test_rank_two_strata_closed_form_and_calibration`, `test_rank_studentised_valid_under_unequal_spread` | equal to SciPy to $10^{-8}$; 0.055 at nominal 0.05 (van Elteren: 0.160) |
+| 19 | (2.1) Continuous covariates as within-stratum quantile cells keep the rank test exact under exchangeability (§4.4a) | argument: the cells are built from the covariate alone and permutations stay within cells; `test_rank_strata_cross_categorical_and_bin_continuous` | exact by construction; the adjustment itself is approximate |
+| 20 | (2.1) The atlas comparison holds its level under the global null on real data (§10) | `scripts/validation/atlas_null_calibration.py`, 600 replicates | 0.045 (95% CI 0.030–0.065) |
 
 All 173 tests pass (`pytest -q -m "not data"`), and the 2 data tests pass on the real GTDB r226 reference. Two rounds of independent statistical review
 found 2 critical, 5 major and 9 minor issues; all were fixed and are listed in METHODS §12–13.
@@ -130,18 +133,20 @@ Biological sanity checks on real data (discovery half of the Metalog atlas, afte
    therefore analysed at the resolution they have.
 5. **Compositionality and load.** Flows are differences in relative mass. A change in total microbial
    load (for example after antibiotics or bowel preparation) appears as redistribution.
-6. **Atlas.** Built from the discovery half of Metalog; Crohn's disease, ulcerative colitis, type 2
-   diabetes, adenoma and HIV rest on 2–3 studies each (the comparison warns). Several public datasets
+6. **Atlas.** Version 2.1 ships the atlas built from all eligible Metalog studies (exploratory label;
+   the discovery-half atlas remains the record of the pre-specified analysis). HIV rests on 3 studies
+   and shows no overall difference (the comparison warns). Several public datasets
    (cMD3, HMP2, Franzosa) share raw samples with Metalog, so agreement with them tests robustness to
-   profiler and taxonomy, not replication. On the held-out half, the pre-registered H-1(a) replicated
+   profiler and taxonomy, not replication. On the held-out half, the internally pre-specified H-1(a) was reproduced
    and per-disease coherence (H-3) held in 5 of 7 diseases; H-1(b), H-2, the remaining parts of H-3
    and H-4–H-6 are deferred to the manuscript (`prereg/LOCK.md`, `prereg/CONFIRMATORY_RESULTS.md`).
 7. **Pooled IBD.** CD and UC differ; pooling them, as in blinded dataset D07, weakens the
    butyrate-producer signal that the round-1 direction rule required.
-8. **Rank check and continuous covariates.** Categorical covariates enter the rank check as strata
-   (exact); with a continuous covariate the rank check and the rank omnibus are not computed and the
-   decision rests on the (adjusted) mean test alone, which is less sensitive to shifts of typical
-   samples. The report says so and suggests quantile groups.
+8. **Rank check and continuous covariates (changed in 2.1).** Continuous covariates now enter the
+   rank check as within-study tertiles (median splits for several), so the rank check and the rank
+   omnibus are computed; the adjustment is approximate (residual variation within a group is not
+   removed), and cells without two cases and two controls drop out (the rank test is not used when
+   fewer than half of the samples remain).
 9. **Technical flag.** The flag is descriptive. Its Fisher/BH step keeps random splits of real
    profiles from being flagged (0 and 0.005 flagged branches per split), but rare biology that
    differs in presence (for example oral taxa reaching the colon) can still be flagged; the report
@@ -149,4 +154,12 @@ Biological sanity checks on real data (discovery half of the Metalog atlas, afte
 10. **Power of small amplicon studies.** Round 3 missed a colorectal-cancer dataset of 42
     pyrosequenced samples per group (combined p = 0.054) although every published direction was
     reproduced; below about 50 samples per group a "no overall difference" verdict should be read as
-    "not shown", not as "absent".
+    "not shown", not as "absent". Since 2.1 the report gives effect sizes with intervals and the
+    minimum detectable effect of the design.
+11. **Batches inside a study (2.1 note).** Permutation within studies removes between-study
+    differences, but a processing batch confounded with the groups inside a study is a real difference
+    in the data and is reported as one; only trace contaminants are flagged. Semi-synthetic analysis
+    (`validation/PAPER_ANALYSES_v2.1.md`): 0/30 false signals with study-confounded labels inside
+    strata (29/30 when studies are pooled), a trace contaminant flagged in 30/30 replicates.
+12. **Claims.** The periodontal module is a recurrent signal (CRC, CD, PD), not a CRC-specific one; the
+    held-out analysis is internally pre-specified, not externally registered.

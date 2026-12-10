@@ -8,7 +8,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        # Supported platform: Linux, i.e. Ubuntu natively or on Windows through WSL2 (README).
+        os: [ubuntu-22.04, ubuntu-24.04]
         python: ["3.11", "3.12", "3.13"]
     runs-on: ${{ matrix.os }}
     steps:
@@ -21,3 +22,11 @@ jobs:
       - run: ruff check src tests scripts
       - run: ruff format --check src tests scripts
       - run: pytest -q -m "not data"
+      - name: Install the built wheel in a clean environment
+        run: |
+          python -m pip install build
+          python -m build --wheel --outdir dist
+          python -m venv /tmp/wheel-env
+          /tmp/wheel-env/bin/pip install dist/*.whl
+          /tmp/wheel-env/bin/microflow version
+          /tmp/wheel-env/bin/microflow convert --help > /dev/null

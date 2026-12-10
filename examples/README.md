@@ -32,6 +32,8 @@ Expected (runs in a few seconds once `microflow setup` has been done):
 | Most other genera, *Prevotella* included | slightly lower in CRC | compositionality: when a few genera gain share, every other genus loses share |
 | *Prevotella* | **no** increase, although study B carries three times more | its excess is between studies, and the comparison is made within studies |
 | Dispersion ratio | about 0.94 (no warning) | the simulation changes location, not spread |
+| Effect sizes (2.1) | *Parvimonas* +14.0 percentage points (95% CI +11.9 to +16.0), *Fusobacterium* +12.7 (+10.3 to +15.1), Lachnospiraceae −13.6 (−15.4 to −11.8) | estimates with their uncertainty, shown whether significant or not |
+| Detection limits (2.1) | a typical genus would be detected at about a 1.3-fold change (80 % power, named in advance) | 120 samples in a strong, clean simulation |
 
 The compositional row is the lesson of this example: relative-abundance data report redistribution,
 so a strong rise of one clade shows up as a small fall of everything else. Read the size of each flow,

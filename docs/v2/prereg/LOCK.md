@@ -31,3 +31,18 @@ report, CLI and download code is outside the lock (it does not change any statis
   so that download, CLI and report changes do not void the lock. The analysis-code hash was computed
   on the files the run used and still matches them after the run.
 * Results: `CONFIRMATORY_RESULTS.md` (H-1(a) pass; H-3 per disease 5 of 7).
+
+## Status of this lock (added 2026-12-10, version 2.1)
+
+* The lock is **internal**: the hashes above were recorded in this repository and not with an
+  external registry, and the scope of the code hash was narrowed after the validation run had started
+  (see Notes). Readers should treat the held-out analysis as internally pre-specified, not as an
+  externally pre-registered confirmation.
+* The code that produced `CONFIRMATORY_RESULTS.md` is in commit `026e60b` ("microflow version 2",
+  branch `version2`, pushed 2026-12-10); a tag `prereg-v2.0` on that commit would make the reference
+  permanent.
+* Version 2.1 changes analysis code inside the hashed scope (rank tests, significance level, effect
+  sizes; METHODS §12 rows 23-27). None of these changes affects the statistics used for H-1(a) and
+  H-3 (module mean tests and calibrated coherence), and the confirmatory results are not re-run.
+* Hypotheses not yet evaluated (H-1(b), H-2, H-4-H-6) should be registered externally (for example on
+  OSF) before they are tested.

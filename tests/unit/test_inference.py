@@ -144,7 +144,7 @@ def test_technical_flag_and_stem_edges():
     assert stem_edges(M, np.array([0.1, 0.5, 0.2, 0.9])).tolist() == [3, 1]
 
 
-def test_rank_strata_cross_categorical_and_refuse_continuous():
+def test_rank_strata_cross_categorical_and_bin_continuous():
     import pandas as pd
 
     from microflow.analyze import rank_strata
@@ -169,7 +169,12 @@ def test_rank_strata_cross_categorical_and_refuse_continuous():
     st, note = rank_strata(
         smp, ContrastSpec(**base, covariates=["age"]), rows, smp.study.to_numpy()
     )
-    assert st is None and "age" in note
+    # tertiles of age within each study (6 samples each -> 3 groups of 2)
+    assert sorted(len(x) for x in st) == [2] * 6 and "tertiles of age" in note
+    st, note = rank_strata(
+        smp, ContrastSpec(**base, covariates=["age", "sex"]), rows, smp.study.to_numpy()
+    )
+    assert "sex" in note and "age" in note and all(len(x) >= 2 for x in st)
 
 
 def test_technical_flag_requires_significant_presence_gap():

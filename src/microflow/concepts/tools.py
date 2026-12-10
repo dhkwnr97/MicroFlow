@@ -83,7 +83,9 @@ class ContrastNumbers(BaseModel):
     covariates: list[str] = Field(default_factory=list)
     permutations: int | None = None
     p_omnibus: float | None = None
-    p_omnibus_rank: float | None = Field(None, description="typical-sample (van Elteren) omnibus p")
+    p_omnibus_rank: float | None = Field(
+        None, description="typical-sample (stratified rank) omnibus p"
+    )
     p_omnibus_combined: float | None = Field(
         None, description="decision p: 2 x min(mean, rank omnibus p)"
     )

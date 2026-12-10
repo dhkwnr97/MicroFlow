@@ -1,6 +1,6 @@
 # MicroFlow v2 — Statistical and mathematical methods
 
-Status: implementation reference for `microflow 2.0.0` (2026-11-30). Every statement below is
+Status: implementation reference for `microflow 2.1.0` (2026-12-10; 2.0.0: 2026-11-30). Every statement below is
 matched to a function in `src/microflow/`. Section numbers in the code docstrings refer to the PRD
 (`docs/v2/MICROFLOW_V2_PRD.md`). Changes relative to PRD 2.0-final are listed in section 12.
 
@@ -143,9 +143,15 @@ extreme as observed, near-ties counted as exceedances (Phipson & Smyth 2010). De
 | taxon $\tau$ | Simes combination of the edge p-values of $E(\tau)$, the edges whose whole subtree lies inside $\tau$ | intersection: no mean flow on any edge inside $\tau$ |
 | global, mean shift | Simes combination of all edge p-values | no mean flow on any edge |
 | global, distributional (omnibus) | $\lVert\hat\beta\rVert_{\mathrm{KR}}$ (permutation; Huh–Jhun rotation in strata with covariates) | profiles exchangeable within strata (no difference of any kind) |
+| global, rank omnibus (binary) | $\sum_e b_e\lvert Z^{vE}_e\rvert$ (section 4.4a) | profiles exchangeable within strata |
+| overall decision | $p_{\mathrm{overall}}=\min\{1,2\min(p_{\mathrm{KR}},p_{\mathrm{rank}})\}$ (section 4.4a) | profiles exchangeable within strata: a test of **any distributional difference**, not of a mean shift |
 
 The omnibus KR test is exact for the distributional null when there are no covariates and detects
-shifts and dispersion differences (like PERMANOVA); it is labelled "any difference". Because the
+shifts and dispersion differences (like PERMANOVA); it is labelled "any difference". The same holds
+for the rank omnibus and therefore for the overall decision built from both: a small
+$p_{\mathrm{overall}}$ says that the two groups' profiles do not come from one distribution (a
+shift, a difference in spread, or both); the branch-level mean and rank tests and the dispersion
+diagnostic say which. Because the
 unstudentised coefficient is not pivotal with covariates (section 4.1), strata with covariates use the
 Huh & Jhun (2001) scheme for this test: the reduced-model residuals are rotated into an orthonormal
 basis $U_k$ of the $(n_k-r_k)$-dimensional residual space and those coordinates are permuted
@@ -200,40 +206,66 @@ permutations (`permutations=` in the design).
 * With two domains the two edges below the synthetic root carry equal and opposite flows; their
   hypotheses are duplicates (one extra hypothesis in about $10^4$).
 
-### 4.4a Typical-sample consistency check (stratified rank test)
+### 4.4a Typical-sample consistency check (studentised stratified rank test)
 
 The flow is a difference of means, and the branch tests of §4.2 test mean change. Microbiome
 abundances are heavy-tailed: a lineage can be higher in most case samples while a few control samples
 carry very large amounts, so that the means barely differ (blinded round 2: *Streptococcus* after
 gastrectomy, medians 1.07 % vs 0.30 %, means 2.55 % vs 1.98 %). Beside every tested branch and module
-MicroFlow therefore reports the van Elteren (1960) stratified rank-sum test of the edge mass. With
-within-stratum mid-ranks $R_{ik}$, weights $w_k=1/(n_k+1)$ and labels $z_i\in\{0,1\}$,
+MicroFlow therefore reports a stratified rank test of the edge mass (binary contrasts).
+
+**Estimand.** The stratified relative effect
+$p=\sum_k w_k p_k$, $p_k=P(X_{0k}<X_{1k})+\tfrac12P(X_{0k}=X_{1k})$, the probability that a case
+sample carries more of the lineage than a control sample of the same stratum ($p=1/2$: no tendency),
+with van Elteren weights $w_k\propto n_{1k}n_{0k}/(n_k+1)$, $\sum_kw_k=1$ (the weights of the van
+Elteren statistic on the $p$ scale). It is reported as `rel_effect_rank`.
+
+**Statistic.** Within stratum $k$, with within-stratum mid-ranks, $\hat p_k=(\bar R_{1k}-(n_{1k}+1)/2)/n_{0k}$.
+Its variance is estimated from the placements (Brunner & Munzel 2000): $P_{1i}$ = number of controls
+below case $i$ (ties count one half), $P_{0j}$ = number of cases below control $j$,
 
 $$
-T=\sum_k w_k\sum_{i\in k}z_i\bigl(R_{ik}-\bar R_k\bigr),\qquad
-\operatorname{Var}_0T=\sum_k w_k^2\,\frac{n_{1k}n_{0k}}{n_k(n_k-1)}\sum_{i\in k}\bigl(R_{ik}-\bar R_k\bigr)^2 ,
+\widehat{\operatorname{Var}}\,\hat p_k=\frac{s^2(P_1)}{n_{1k}n_{0k}^2}+\frac{s^2(P_0)}{n_{0k}n_{1k}^2},\qquad
+T=\frac{\sum_kw_k\hat p_k-\tfrac12}{\sqrt{\sum_kw_k^2\,\widehat{\operatorname{Var}}\,\hat p_k}} ,
 $$
 
-the null moments under within-stratum permutation ($E_0T=0$ after centring). The report gives
-$Z=T/\sqrt{\operatorname{Var}_0T}$ (positive: higher in cases) and a two-sided permutation p-value with
-labels permuted within strata ($B$ as for the main test; exact for ties handled by mid-ranks), then
-BH over the tested branches. The null hypothesis is exchangeability within strata, so the test is
-exact but answers a different question from the flow: whether a typical case sample carries more of
-the lineage than a typical control sample of the same stratum. It is run for binary contrasts. Categorical
-covariates enter as strata (the design strata crossed with every categorical covariate; samples with a
-missing value are left out of the rank test), which keeps the test exact; with a continuous covariate
-the rank test is not computed, and the report suggests cutting the covariate into a few quantile
-groups. The flow stays the estimand, and branches significant in one test but not the other are listed
-separately in the report.
+with each $\widehat{\operatorname{Var}}\,\hat p_k$ floored at $(n_k+1)/(12n_{1k}n_{0k}n_k)$ (binds only under
+complete separation). Strata in which either group has fewer than 2 samples carry no variance
+estimate and are left out; if fewer than half of the samples remain, the rank test is not used.
+With one stratum, $T$ equals the Brunner–Munzel statistic (tested against `scipy.stats.brunnermunzel`).
+
+**p-values.** Two-sided permutation p-values with labels permuted within strata ($B$ as for the mean
+tests), then BH over the tested branches. The test is exact under within-stratum exchangeability and,
+because $T$ is studentised, asymptotically valid for $H_0:p=1/2$ when the groups differ in spread
+(studentised permutation tests: Neubert & Brunner 2007; Pauly, Asendorf & Konietschke 2016) — the
+same logic as the HC3-studentised mean test (section 4.1). Measured: rejection 0.055 at nominal 0.05
+with a 4-fold SD difference and 15 vs 60 samples, where the unstudentised van Elteren score rejects
+0.160 (and 0.011 with the imbalance reversed; `tests/property/test_verification.py`). The
+permutation distribution of $T$ needs the within-group ranks of every permutation (a cumulative sum
+over the sorted samples, about $B\cdot n\cdot m$ operations for $m$ branches); when that exceeds
+$3\times10^9$ (thousands of samples) the branch p-values use the large-sample normal approximation of
+$T$, which is accurate when every group in every stratum is large (`rank_test_p_method` in the
+summary).
+
+**Covariates.** Categorical covariates enter as strata (the design strata crossed with every
+categorical covariate). A continuous covariate is cut into quantile groups *within each design
+stratum* — tertiles for one continuous covariate, median splits each when there are several —
+computed from the covariate alone, so permutations within the resulting cells keep the test exact
+under exchangeability; the adjustment is approximate because variation within a group is not removed.
+Samples with a missing covariate are left out of the rank test.
 
 **Rank omnibus and the decision rule.** The rank omnibus statistic is
-$\sum_e b_e\lvert Z_e\rvert$ over the tested branches, with a permutation p-value from the same
-within-stratum permutations (exact under exchangeability, like the KR omnibus). The overall decision
-uses both omnibus tests as co-primary: $p_{\mathrm{overall}}=\min\{1,2\min(p_{\mathrm{mean}},p_{\mathrm{rank}})\}$
-(Bonferroni), which keeps the type I error of the decision at the nominal level whatever the
-dependence between the two tests. Without a rank test (continuous covariates, non-binary contrasts)
-$p_{\mathrm{overall}}=p_{\mathrm{mean}}$. Checked against the exact Mann–Whitney p-value and the closed form
-(`tests/property`).
+$\sum_e b_e\lvert Z^{vE}_e\rvert$ over the tested branches, where $Z^{vE}_e$ is the van Elteren
+statistic $T^{vE}=\sum_k\frac{1}{n_k+1}\sum_{i\in k}z_i(R_{ik}-\bar R_k)$ standardised by its exact
+permutation variance $\operatorname{Var}_0T^{vE}=\sum_k\frac{n_{1k}n_{0k}}{n_k(n_k-1)(n_k+1)^2}\sum_{i\in k}(R_{ik}-\bar R_k)^2$.
+Its null hypothesis is exchangeability, for which this fixed standardisation is exact, so it is
+unchanged from 2.0 (the decision rule validated in blinded round 3); its permutation p-value uses
+the same permutations as the branch statistics. The overall decision uses both omnibus tests as
+co-primary: $p_{\mathrm{overall}}=\min\{1,2\min(p_{\mathrm{mean}},p_{\mathrm{rank}})\}$ (Bonferroni),
+which keeps the type I error of the decision at the nominal level whatever the dependence between
+the two tests. Without a rank test (non-binary contrasts, or too few usable strata)
+$p_{\mathrm{overall}}=p_{\mathrm{mean}}$. The flow stays the estimand; branches significant in one
+test but not the other are listed separately in the report.
 
 ### 4.4b Possible technical signals
 
@@ -257,6 +289,37 @@ $p^{u/D}=\min\{1,(D-u+1)\,p_{(u)}\}$ over one-sided p-values, which is valid und
 dependence among contrasts — needed because contrasts from one study share control samples. The
 directional p-value is $\min\{1,2\min(p^{u/D}_+,p^{u/D}_-)\}$ (Bonferroni over the two directions),
 default $u=\lceil D/2\rceil$, followed by BH and BY over edges.
+
+### 4.6 One significance level
+
+A run has one significance level $\alpha$ (`alpha` in the design, default 0.05). It is the level of
+every single test that leads to a statement — the overall decision, the module tests, the calibrated
+coherence test and the gate that allows an atlas similarity to be reported (section 10) — and, unless
+`fdr` is set separately, also the false discovery rate of the branch (BH) and taxon (TreeBH) lists.
+The report, the CLI and the summary (`alpha`, `fdr`) all use these values. The blinded validation
+rounds of 2.0 were scored against a stricter, pre-specified detection threshold
+($p_{\mathrm{overall}}\le0.01$); their results are given at both levels in
+`docs/v2/validation/BLIND_RESULTS.md`.
+
+### 4.7 Effect sizes and what a design can detect
+
+Every branch and module is reported with its estimate and a $(1-\alpha)$ Wald interval
+$\hat\beta_e\pm t_{1-\alpha/2,\nu}\,\widehat{\mathrm{SE}}_e$ (HC3 standard error, $\nu$ = residual degrees
+of freedom $\sum_k(n_k-\operatorname{rank}Q_k)-1$), whatever its significance; the report labels the
+rows that did not pass the FDR threshold "estimate only". Intervals are approximate (HC3 with a
+$t$ quantile) and, unlike the permutation tests, not exact in small samples.
+
+The minimum detectable effect (MDE) of a branch at level $\alpha$ with power $1-\beta=0.8$ is
+$\mathrm{MDE}_e=(z_{1-\alpha/2}+z_{0.8})\,\widehat{\mathrm{SE}}_e$ (normal approximation). The summary
+gives the median, over genera with at least 0.1 % mean abundance in controls, of
+$\mathrm{MDE}/\bar m_{\mathrm{control}}$ (the smallest detectable change relative to the control
+abundance) for a lineage named in advance, and the factor
+$(z_{1-\alpha/(2m)}+z_{0.8})/(z_{1-\alpha/2}+z_{0.8})$ by which a lineage must exceed it to be picked
+out among the $m$ tested branches (Bonferroni bound for a single true effect). Because
+$\widehat{\mathrm{SE}}\propto n^{-1/2}$ at a fixed case fraction, the MDE scales by $0.71$ and $0.5$ for twice
+and four times the sample size, and a doubling of a typical genus is detectable at about
+$(\mathrm{MDE}/\bar m)^2$ times the present sample size. These are planning guides from the data's
+own variability, not guarantees.
 
 ## 5. Consensus decomposition of several flows
 
@@ -370,7 +433,10 @@ Calibration: the user's predictor is permuted within strata (section 4.1), givin
 values give $p=(1+\#\{S^*\ge S\})/(B+1)$, with BH across atlas contrasts. The calibrated share tests
 the *alignment* of an existing difference; with no difference it can still reach $q\le0.05$ by chance
 or through study-level structure (blinded datasets D03 and R04, both permuted), so a similarity is
-reported as a finding only when the user's omnibus test is significant, and the CLI says so. The atlas flow is held fixed
+reported as a finding only when the user's omnibus test is significant, and the CLI says so. Measured
+on held-out real data (v2.1): with labels permuted within studies, the probability that any of the 10
+atlas entries reached $q\le0.05$ was 0.045 (27 of 600 replicates, 95% CI 0.030–0.065), and 5.1 % of
+the entry-level p-values were $\le0.05$ (`docs/v2/validation/ATLAS_NULL_CALIBRATION.md`). The atlas flow is held fixed
 (a conditional test), and the guarantee is for the user's global null (no association within strata). If a user's samples are also atlas samples the comparison is circular; the atlas
 stores its sample identifiers and the overlap is reported.
 
@@ -418,6 +484,11 @@ stores its sample identifiers and the overlap is reported.
 | 20 | Van Elteren stratified rank test beside every branch and module test (§4.4a) | blinded round 2: consistent shifts of oral genera in typical samples were invisible to mean tests |
 | 21 | "Possible technical signal" flag (§4.4b); atlas similarity reported as a finding only with an omnibus signal (§10) | blinded round 2: a trace contaminant reached TreeBH; permuted datasets matched atlas diseases |
 | 22 | Rank omnibus and the co-primary decision rule; categorical covariates as rank strata; Fisher/BH step in the technical flag; atlas study counts | user decision after round 2 (co-primary omnibus, categorical strata); calibration of the flag on random splits |
+| 23 | (2.1) Branch and module rank tests studentised (stratified Brunner–Munzel statistic, permutation p-values; normal approximation for very large data); relative effect reported; rank omnibus unchanged | the van Elteren score tests exchangeability, not $p=1/2$: rejection 0.160 at nominal 0.05 under unequal spread (15 vs 60 samples) |
+| 24 | (2.1) Continuous covariates enter the rank test as within-stratum quantile groups (tertiles; median splits for several) instead of switching the rank test off | most real designs adjust for age or BMI, which removed the rank test and hence the round-2 fix |
+| 25 | (2.1) One significance level `alpha` for every decision; `fdr` defaults to it (section 4.6) | the report used 0.05 while the blinded detection rule used 0.01 |
+| 26 | (2.1) Wald intervals and minimum detectable effects for every branch and module (section 4.7) | small laboratory studies: "no difference shown" needs an effect size and a detection limit |
+| 27 | (2.1) Atlas built from all Metalog studies (`atlas_all_v2.1`, exploratory label); the discovery-half atlas is kept for the confirmatory record | the confirmatory analysis is complete; the full atlas has more studies per disease |
 
 ## 13. Independent review (2026-11-30)
 
@@ -444,7 +515,7 @@ warns whenever it is above 2 or below 1/2.
 
 ## References
 
-Anderson MJ, Legendre P (1999) J Stat Comput Simul 62:271. · Bourgon R, Gentleman R, Huber W (2010) PNAS 107:9546. · van Elteren PH (1960) Bull Int Stat Inst 37:351. · Huh MH, Jhun M (2001) J Am Stat Assoc 96:1092. · Chung E, Romano JP (2013) Ann Stat 41:484. · Janssen A (1997) Stat Probab Lett 36:9. · Long JS, Ervin LH (2000) Am Stat 54:217. · MacKinnon JG, White H (1985) J Econom 29:305. · Morgan KL, Rubin DB (2012) Ann Stat 40:1263. · Romano JP (1990) J Am Stat Assoc 85:686. · Simes RJ (1986) Biometrika 73:751. · Benjamini Y, Heller R (2008) Biometrics
+Anderson MJ, Legendre P (1999) J Stat Comput Simul 62:271. · Brunner E, Munzel U (2000) Biom J 42:17. · Neubert K, Brunner E (2007) Comput Stat Data Anal 51:5192. · Pauly M, Asendorf T, Konietschke F (2016) Biom J 58:1319. · Bourgon R, Gentleman R, Huber W (2010) PNAS 107:9546. · van Elteren PH (1960) Bull Int Stat Inst 37:351. · Huh MH, Jhun M (2001) J Am Stat Assoc 96:1092. · Chung E, Romano JP (2013) Ann Stat 41:484. · Janssen A (1997) Stat Probab Lett 36:9. · Long JS, Ervin LH (2000) Am Stat 54:217. · MacKinnon JG, White H (1985) J Econom 29:305. · Morgan KL, Rubin DB (2012) Ann Stat 40:1263. · Romano JP (1990) J Am Stat Assoc 85:686. · Simes RJ (1986) Biometrika 73:751. · Benjamini Y, Heller R (2008) Biometrics
 64:1215. · Benjamini Y, Yekutieli D (2001) Ann Stat 29:1165. · Bogomolov M, Peterson CB, Benjamini Y,
 Sabatti C (2021) Biometrika 108:575. · Deza MM, Laurent M (1997) Geometry of Cuts and Metrics.
 Springer. · Evans SN, Matsen FA (2012) J R Stat Soc B 74:569. · Freedman D, Lane D (1983) J Bus Econ Stat

@@ -110,7 +110,8 @@ def module_influx_png(modules: pd.DataFrame, ctx: ContrastContext | None = None)
         dtype=float
     )
     y = np.arange(n)[::-1]
-    sig = np.isfinite(pv) & (pv <= 0.05)
+    a = ctx.alpha if ctx else 0.05
+    sig = np.isfinite(pv) & (pv <= a)
     cols = [
         COLOR_UP if (s and v > 0) else COLOR_DOWN if (s and v < 0) else COLOR_NS
         for s, v in zip(sig, infl, strict=True)
@@ -136,7 +137,7 @@ def module_influx_png(modules: pd.DataFrame, ctx: ContrastContext | None = None)
     )
     up = ctx.up if ctx else "higher in cases"
     ax.set_title(
-        f"Predefined taxon modules (right = {up}; coloured if p ≤ 0.05)", fontsize=10, loc="left"
+        f"Predefined taxon modules (right = {up}; coloured if p ≤ {a:g})", fontsize=10, loc="left"
     )
     return fig_to_base64(fig)
 

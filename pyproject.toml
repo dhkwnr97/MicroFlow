@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "microflow-bio"            # "microflow" on PyPI is an unrelated project; import name and CLI stay `microflow`
-version = "2.0.0"
+version = "2.1.0"
 description = "Phylogenetic transport analysis of microbiome profiles: exact tree-Wasserstein flows, cross-contrast consensus decomposition, calibrated inference, and a public reference atlas, usable without programming."
 readme = "README.md"
 requires-python = ">=3.11"
@@ -43,7 +43,8 @@ mcp = ["mcp>=1.8"]                      # MCP server for LLM clients
 llm = ["anthropic>=0.40"]               # optional Analyst narrative
 bench = ["scikit-learn>=1.4"]           # LOSO classifiers in benchmarks
 excel = ["openpyxl>=3.1"]               # read .xlsx profile / metadata tables
-dev = ["pytest>=8", "hypothesis>=6.100", "ruff>=0.6", "mypy>=1.10", "scikit-bio>=0.6", "statsmodels>=0.14", "openpyxl>=3.1"]   # statsmodels: reference implementations in tests/property; openpyxl: xlsx reader test
+formats = ["h5py>=3.10"]                # BIOM 2.1 (HDF5) tables and QIIME 2 feature-table artifacts
+dev = ["pytest>=8", "hypothesis>=6.100", "ruff>=0.6", "mypy>=1.10", "scikit-bio>=0.6", "statsmodels>=0.14", "openpyxl>=3.1", "h5py>=3.10"]   # statsmodels: reference implementations in tests/property; openpyxl: xlsx reader test
 
 [project.scripts]
 microflow = "microflow.cli.main:app"

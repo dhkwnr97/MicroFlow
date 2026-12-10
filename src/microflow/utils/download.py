@@ -27,10 +27,14 @@ GTDB_BASE = "https://data.gtdb.ecogenomic.org/releases/release226/226.0"
 METAPHLAN_BASE = "https://raw.githubusercontent.com/biobakery/MetaPhlAn/master/metaphlan/utils"
 
 # The reference atlas is published as a release asset (ODbL-1.0, derived from Metalog).
-ATLAS_NAME = "atlas_discovery_v2.0"
-ATLAS_ASSET = "microflow_atlas_discovery_v2.0.tar.gz"
-ATLAS_SHA256 = "15fc159252bf9813bd5aa71fa08e9ae748e5e584da847b76033ccf072240109a"
-ATLAS_URL = f"https://github.com/dhkwnr97/MicroFlow/releases/download/v2.0.0/{ATLAS_ASSET}"
+# 2.1: built from all eligible Metalog studies.  The discovery-half atlas of 2.0 (the record of the
+# pre-specified analysis) stays available: MICROFLOW_ATLAS_URL=<v2.0.0 asset URL>,
+# MICROFLOW_ATLAS_SHA256=15fc159252bf9813bd5aa71fa08e9ae748e5e584da847b76033ccf072240109a,
+# MICROFLOW_ATLAS_NAME=atlas_discovery_v2.0.
+ATLAS_NAME = "atlas_all_v2.1"
+ATLAS_ASSET = "microflow_atlas_all_v2.1.tar.gz"
+ATLAS_SHA256 = "dfabd3d9890e2cf18dec0f52f9c218fc3d5894cfa92bd174a6b9e2d8f41a8e59"
+ATLAS_URL = f"https://github.com/dhkwnr97/MicroFlow/releases/download/v2.1.0/{ATLAS_ASSET}"
 
 
 @dataclass(frozen=True)
@@ -164,7 +168,8 @@ def fetch_atlas(
     import tarfile
 
     root = Path(data_root) / "atlas"
-    target = root / ATLAS_NAME
+    name = os.environ.get("MICROFLOW_ATLAS_NAME") or ATLAS_NAME
+    target = root / name
     if (target / "MANIFEST.json").exists():
         progress(f"present   {target}")
         return target
@@ -182,6 +187,6 @@ def fetch_atlas(
         tf.extractall(root, filter="data")  # refuses absolute paths and links outside the folder
     tmp.unlink()
     if not (target / "MANIFEST.json").exists():
-        raise RuntimeError(f"the atlas archive did not contain {ATLAS_NAME}/MANIFEST.json")
+        raise RuntimeError(f"the atlas archive did not contain {name}/MANIFEST.json")
     progress(f"ready     {target}")
     return target

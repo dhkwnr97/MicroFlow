@@ -194,6 +194,7 @@ class ContrastContext:
     stratum: str | None = None
     covariates: list[str] = field(default_factory=list)
     fdr: float = 0.05
+    alpha: float = 0.05
 
     @property
     def up(self) -> str:
@@ -267,7 +268,8 @@ def contrast_context(manifest: dict, summary: dict, name: str) -> ContrastContex
         levels=list(cs.get("levels", [])),
         stratum=cs.get("stratum"),
         covariates=list(s.get("covariates", cs.get("covariates", [])) or []),
-        fdr=float(spec.get("fdr", 0.05) or 0.05),
+        fdr=float(s.get("fdr") or spec.get("fdr") or spec.get("alpha") or 0.05),
+        alpha=float(s.get("alpha") or spec.get("alpha") or 0.05),
     )
 
 

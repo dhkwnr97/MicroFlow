@@ -10,6 +10,8 @@ from dataclasses import dataclass, field
 
 import numpy as np
 import pandas as pd
+from scipy.stats import norm
+from scipy.stats import t as t_dist
 
 from microflow.concepts.design import AnalysisSpec, ContrastSpec
 from microflow.engine import architecture as arch
@@ -34,7 +36,7 @@ from microflow.inference.nulls import (
     concentration_null,
 )
 from microflow.inference.permutation import run_permutations
-from microflow.inference.rank import van_elteren
+from microflow.inference.rank import stratified_rank_test
 from microflow.io.profiles import ProfileSet
 from microflow.taxonomy.placement import Placement
 
@@ -213,24 +215,46 @@ def analyze_contrast(
         }
     )
     edges["top_clade"] = _top_significant(sp, res.flow, q_bh <= aspec.fdr)
-    # ---- typical-sample consistency check (van Elteren) and possible technical signals
+    # ---- effect sizes and what the design can detect (METHODS 4.7): Wald intervals with the HC3
+    # standard error and the residual degrees of freedom, and the minimum detectable effect
+    df_res = max(1, sum(int(s_.rows.size - s_.Q.shape[1]) for s_ in des.strata) - 1)
+    t_q = float(t_dist.ppf(1 - aspec.alpha / 2, df_res))
+    mde_k = float(norm.ppf(1 - aspec.alpha / 2) + norm.ppf(POWER))
+    edges["ci_low"], edges["ci_high"] = res.flow - t_q * perm.se_edge, res.flow + t_q * perm.se_edge
+    edges["mde"] = mde_k * perm.se_edge
+    edges["mean_mass"] = sp.edge_values(data.X[des_rows(des)].mean(axis=0)[None, :])[0]
+    # ---- typical-sample consistency check (studentised stratified rank test, METHODS 4.4a)
     rows = des_rows(des)
     is_binary = spec.kind == "binary"
-    srows, rank_reason = (
-        rank_strata(data.samples, spec, rows, strata)
-        if is_binary
-        else (None, "the rank check is computed for binary contrasts only")
-    )
-    rank_ok = srows is not None
+    if not is_binary:
+        srows, rank_reason = None, "the rank check is computed for binary contrasts only"
+    elif not aspec.rank_test:
+        srows, rank_reason = (
+            None,
+            "the rank check was switched off in the design (rank_test = false)",
+        )
+    else:
+        srows, rank_reason = rank_strata(data.samples, spec, rows, strata)
     rank_mod, rk = None, None
-    if rank_ok:
+    if srows is not None:
         zr = z[rows]
         V = sp.edge_values(data.X[rows])
-        rk = van_elteren(V[:, tested], zr, srows, B=Bp, seed=aspec.seed + 7, weights=sp.b[tested])
-        z_rank, p_rank = np.full(sp.n_edges, np.nan), np.full(sp.n_edges, np.nan)
-        z_rank[tested], p_rank[tested] = rk.z, rk.p
+        rk = stratified_rank_test(
+            V[:, tested], zr, srows, B=Bp, seed=aspec.seed + 7, weights=sp.b[tested]
+        )
+        if rk.n_used < RANK_MIN_USED * rows.size:
+            rank_reason = (
+                f"not used: only {rk.n_used} of {rows.size} samples are in strata with at least two "
+                "cases and two controls"
+            )
+            srows, rk = None, None
+    rank_ok = rk is not None
+    if rank_ok:
+        z_rank, p_rank, e_rank = (np.full(sp.n_edges, np.nan) for _ in range(3))
+        z_rank[tested], p_rank[tested], e_rank[tested] = rk.z, rk.p, rk.rel_effect
         edges["z_rank"], edges["p_rank"], edges["q_rank"] = z_rank, p_rank, bh(p_rank)
-        rank_mod = van_elteren(
+        edges["rel_effect_rank"] = e_rank
+        rank_mod = stratified_rank_test(
             data.X[rows] @ mods.masks.T.astype(float), zr, srows, B=Bp, seed=aspec.seed + 8
         )
     if is_binary:
@@ -239,12 +263,9 @@ def analyze_contrast(
             edge_prevalence(sp, data.X[case_rows]),
             edge_prevalence(sp, data.X[ctrl_rows]),
         )
-        mean_mass = sp.edge_values(data.X[rows].mean(axis=0)[None, :])[0]
-        edges["prevalence_case"], edges["prevalence_control"], edges["mean_mass"] = (
-            prev1,
-            prev0,
-            mean_mass,
-        )
+        mean_mass = edges["mean_mass"].to_numpy()
+        edges["prevalence_case"], edges["prevalence_control"] = prev1, prev0
+        edges["mean_mass_control"] = sp.edge_values(data.X[ctrl_rows].mean(axis=0)[None, :])[0]
         edges["possible_technical"] = technical_flag(
             mean_mass, prev1, prev0, case_rows.size, ctrl_rows.size, tested
         )
@@ -275,10 +296,16 @@ def analyze_contrast(
             "q_by_flat": by(p_taxon),
         }
     )
+    stem = stem_edges(H.matrix, edges["mean_mass"].to_numpy())
+    taxa["stem_edge"] = stem
+    stem_cols = ["mean_mass", "ci_low", "ci_high", "mde"]
     if is_binary:
-        stem = stem_edges(H.matrix, edges["mean_mass"].to_numpy())
-        for col in ("mean_mass", "prevalence_case", "prevalence_control", "possible_technical"):
-            taxa[col] = edges[col].to_numpy()[stem]
+        stem_cols += ["mean_mass_control", "prevalence_case", "prevalence_control"]
+        stem_cols += ["possible_technical"]
+    for col in stem_cols:
+        taxa[col] = edges[col].to_numpy()[stem]
+    for col in ("flow", "se", "t", "p_gpd", "q_bh"):
+        taxa[f"stem_{col}"] = edges[col].to_numpy()[stem]
     # ---- modules
     infl = arch.module_influx(res.tip, mods)
     modules = pd.DataFrame(
@@ -291,8 +318,18 @@ def analyze_contrast(
             "p": perm.p_module,
         }
     )
+    if perm.se_module is not None:
+        modules["se"] = perm.se_module
+        modules["ci_low"] = modules["net_influx"] - t_q * perm.se_module
+        modules["ci_high"] = modules["net_influx"] + t_q * perm.se_module
+        modules["mde"] = mde_k * perm.se_module
+        base_rows = rows[z[rows] == 0] if is_binary else rows
+        modules["mean_mass_control" if is_binary else "mean_mass"] = (
+            data.X[base_rows] @ mods.masks.T.astype(float)
+        ).mean(axis=0)
     if rank_mod is not None:
         modules["z_rank"], modules["p_rank"] = rank_mod.z, rank_mod.p
+        modules["rel_effect_rank"] = rank_mod.rel_effect
     # ---- architecture
     depth = arch.depth_profile(sp, res.flow, data.shared_rank)
     L = arch.lorenz(sp, res.flow)
@@ -318,6 +355,10 @@ def analyze_contrast(
         "min_test_prevalence": aspec.min_test_prevalence,
         "rank_test": bool(rank_ok),
         "rank_test_note": rank_reason,
+        "rank_test_n_samples": rk.n_used if rk is not None else None,
+        "rank_test_p_method": rk.method if rk is not None else None,
+        "alpha": aspec.alpha,
+        "fdr": aspec.fdr,
         "p_omnibus_rank": rk.p_omnibus if rk is not None else None,
         # co-primary decision (Bonferroni over the mean and the rank omnibus tests; METHODS 4.4a)
         "p_omnibus_combined": (
@@ -336,6 +377,7 @@ def analyze_contrast(
     }
     if spec.kind == "binary":
         summary.update(dispersion_diagnostic(sp, data.X, z, des))
+    summary["power"] = power_summary(edges, taxa, aspec.alpha, df_res, int(tested.sum()), is_binary)
     if aspec.crossfit_splits:
         m, _ = crossfit_kr(
             sp,
@@ -416,6 +458,63 @@ def analyze_contrast(
     )
 
 
+POWER = 0.8  # power used for the minimum detectable effect
+MDE_MIN_CONTROL_MASS = (
+    1e-3  # genera below 0.1 % mean relative abundance in controls are not summarised
+)
+
+
+def power_summary(
+    edges: pd.DataFrame,
+    taxa: pd.DataFrame,
+    alpha: float,
+    df_res: int,
+    m_tested: int,
+    binary: bool,
+) -> dict:
+    """What the design can detect (METHODS 4.7): minimum detectable effects with power 0.8.
+
+    For one branch the MDE is (z_{1-alpha/2} + z_{0.8}) * SE (normal approximation, HC3 SE of this
+    data set).  A lineage named in advance needs that change; picking it out among the ``m_tested``
+    branches needs about ``discovery_factor`` times as much (Bonferroni bound for a single true
+    effect).  MDEs shrink with the square root of the sample size (fixed case fraction).
+    """
+    za, zb = float(norm.ppf(1 - alpha / 2)), float(norm.ppf(POWER))
+    disc = (
+        float((norm.ppf(1 - alpha / (2 * max(m_tested, 1))) + zb) / (za + zb)) if m_tested else 1.0
+    )
+    out = {
+        "power": POWER,
+        "alpha": alpha,
+        "df_residual": int(df_res),
+        "branches_tested": int(m_tested),
+        "discovery_factor": disc,
+        "scale_with_sample_size": {"x1": 1.0, "x2": 2**-0.5, "x4": 0.5},
+    }
+    if not binary or "mean_mass_control" not in taxa:
+        return out
+    g = taxa[(taxa["rank"] == "genus") & (taxa["mean_mass_control"] >= MDE_MIN_CONTROL_MASS)]
+    g = g[np.isfinite(g["mde"]) & (g["mde"] > 0)]
+    if not len(g):
+        return out
+    rel = (g["mde"] / g["mean_mass_control"]).to_numpy()
+    out["n_genera"] = int(len(g))
+    out["median_relative_mde_genus"] = float(np.median(rel))
+    # total sample size factor at which the median genus could be detected if it doubled
+    out["sample_size_factor_for_doubling"] = float(max(np.median(rel), 0.0) ** 2)
+    top = g.sort_values("mean_mass_control", ascending=False).head(5)
+    out["examples"] = [
+        {
+            "taxon": str(r["taxon"]),
+            "mean_control": float(r["mean_mass_control"]),
+            "mde": float(r["mde"]),
+            "fold_detectable": float((r["mean_mass_control"] + r["mde"]) / r["mean_mass_control"]),
+        }
+        for _, r in top.iterrows()
+    ]
+    return out
+
+
 def dispersion_diagnostic(sp: TransportSpace, X: np.ndarray, z: np.ndarray, des) -> dict:
     """Within-stratum dispersion of cases vs controls (PERMDISP-like, KR distance to the group mean).
 
@@ -455,32 +554,52 @@ def _is_numeric(col: pd.Series) -> bool:
     return bool(num.notna().sum() >= 0.9 * col.notna().sum() and col.notna().any())
 
 
+RANK_MIN_USED = 0.5  # the rank check needs at least half of the samples in usable strata
+RANK_BINS_ONE = 3  # quantile groups for a single continuous covariate (tertiles) ...
+RANK_BINS_MANY = 2  # ... and per covariate when there are several (median splits)
+
+
 def rank_strata(
     samples: pd.DataFrame, spec: ContrastSpec, rows: np.ndarray, strata: np.ndarray
 ) -> tuple[list[np.ndarray] | None, str]:
-    """Strata for the rank check: the design strata crossed with every categorical covariate.
+    """Strata for the rank check: the design strata crossed with every covariate.
 
-    Returns positions into ``rows`` per stratum (only strata with both groups), or None with the
-    reason when a continuous covariate makes an exact rank adjustment impossible.
+    Categorical covariates enter with their levels.  A continuous covariate is cut into quantile
+    groups *within each design stratum* (tertiles for one continuous covariate, median splits for
+    several), computed from the covariate alone, so permutations within the resulting cells keep
+    the test exact under exchangeability; the adjustment for the covariate is approximate (residual
+    variation within a group is not removed).  Samples with a missing covariate are left out.
+    Returns positions into ``rows`` per cell (cells with at least 2 samples) and a note.
     """
     covs = list(spec.covariates or [])
     numeric = [c for c in covs if _is_numeric(samples[c])]
-    if numeric:
-        return None, (
-            "not computed: continuous covariate(s) "
-            + ", ".join(numeric)
-            + "; to include it, cut the covariate into a few quantile groups and give it as a "
-            "categorical covariate (a rank test cannot adjust for a continuous covariate)"
-        )
-    key = pd.Series(strata[rows].astype(str), index=np.arange(rows.size))
+    base = pd.Series(strata[rows].astype(str), index=np.arange(rows.size))
+    key = base.copy()
     ok = np.ones(rows.size, dtype=bool)
+    g = RANK_BINS_ONE if len(numeric) == 1 else RANK_BINS_MANY
     for c in covs:
         v = samples[c].iloc[rows].reset_index(drop=True)
         ok &= v.notna().to_numpy()
-        key = key + "|" + v.astype(str)
+        if c in numeric:
+            num = pd.to_numeric(v, errors="coerce")
+            lab = pd.Series("na", index=v.index)
+            for s_ in pd.unique(base):
+                m = (base == s_) & num.notna()
+                k = int(min(g, m.sum()))
+                if k >= 2:
+                    lab[m] = pd.qcut(num[m].rank(method="first"), k, labels=False).astype(str)
+                elif m.any():
+                    lab[m] = "0"
+            key = key + f"|{c}=q" + lab
+        else:
+            key = key + "|" + v.astype(str)
     groups = [np.flatnonzero((key == k).to_numpy() & ok) for k in pd.unique(key[ok])]
-    note = "computed within study strata" + (" crossed with " + ", ".join(covs) if covs else "")
-    return [g for g in groups if g.size >= 2], note
+    parts = [c for c in covs if c not in numeric]
+    if numeric:
+        word = "tertiles" if g == 3 else "halves (median split)"
+        parts.append(f"{word} of {', '.join(numeric)} within each stratum")
+    note = "computed within study strata" + (" crossed with " + "; ".join(parts) if parts else "")
+    return [x for x in groups if x.size >= 2], note
 
 
 TECHNICAL_MAX_MASS = 1e-4  # mean relative abundance below 0.01 % ...

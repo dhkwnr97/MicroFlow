@@ -295,59 +295,79 @@ def test_pooled_hc3_matches_statsmodels_full_model():
         assert np.isclose(res.se[e], fit.bse[-1], rtol=1e-8, atol=1e-12)
 
 
-def test_van_elteren_single_stratum_matches_mann_whitney():
-    """One stratum: Z equals the Mann-Whitney normal score and the permutation p the exact p."""
-    from scipy.stats import mannwhitneyu, norm
+def test_rank_single_stratum_matches_brunner_munzel_and_mann_whitney():
+    """One stratum: T equals scipy's Brunner-Munzel statistic, the relative effect equals its
+    brute-force value, and the van Elteren score equals the Mann-Whitney normal score."""
+    from scipy.stats import brunnermunzel, mannwhitneyu, norm
 
-    from microflow.inference.rank import van_elteren
+    from microflow.inference.rank import stratified_rank_test
 
     rng = np.random.default_rng(0)
     x = np.r_[rng.normal(0.8, 1, 12), rng.normal(0, 1, 15)]
+    x = np.round(x, 1)  # ties
     z = np.r_[np.ones(12), np.zeros(15)]
-    r = van_elteren(x[:, None], z, [np.arange(27)], B=19999, seed=1)
-    exact = mannwhitneyu(x[:12], x[12:], method="exact").pvalue
-    asym = mannwhitneyu(x[:12], x[12:], method="asymptotic", use_continuity=False).pvalue
-    assert np.isclose(abs(r.z[0]), norm.isf(asym / 2), rtol=1e-10) and r.z[0] > 0
-    assert abs(r.p[0] - exact) < 3 * np.sqrt(exact * (1 - exact) / 19999) + 1e-4
+    r = stratified_rank_test(x[:, None], z, [np.arange(27)], B=1999, seed=1)
+    bm = brunnermunzel(x[12:], x[:12]).statistic
+    assert np.isclose(r.z[0], bm, rtol=1e-8) and r.z[0] > 0
+    x1, x0 = x[:12], x[12:]
+    ph = np.mean((x0[:, None] < x1[None, :]) + 0.5 * (x0[:, None] == x1[None, :]))
+    assert np.isclose(r.rel_effect[0], ph)
+    asym = mannwhitneyu(x1, x0, method="asymptotic", use_continuity=False).pvalue
+    assert np.isclose(abs(r.z_ve[0]), norm.isf(asym / 2), rtol=1e-8)
 
 
-def test_van_elteren_two_strata_formula_and_calibration():
-    """Two strata with different sizes and location: statistic equals the closed form; level ~ 0.05."""
-    from scipy.stats import rankdata
-
-    from microflow.inference.rank import van_elteren
+def test_rank_two_strata_closed_form_and_calibration():
+    """Two strata of different size and location: T equals the stratified closed form; level ~ 0.05."""
+    from microflow.inference.rank import stratified_rank_test
 
     s1, s2 = np.arange(0, 20), np.arange(20, 50)
     rej = []
     for rep in range(300):
         r = np.random.default_rng(rep)
-        x = np.r_[r.exponential(1, 20), 5 + r.exponential(3, 30)][
-            :, None
-        ]  # strata differ, no effect
+        x = np.r_[r.exponential(1, 20), 5 + r.exponential(3, 30)][:, None]
         z = np.r_[
             r.permutation(np.r_[np.ones(8), np.zeros(12)]),
             r.permutation(np.r_[np.ones(10), np.zeros(20)]),
         ]
-        res = van_elteren(x, z, [s1, s2], B=199, seed=rep)
+        res = stratified_rank_test(x, z, [s1, s2], B=199, seed=rep)
         rej.append(res.p[0] <= 0.05)
         if rep == 0:
-            t = sum(
-                (z[s] @ (rankdata(x[s, 0]) - (s.size + 1) / 2)) / (s.size + 1) for s in (s1, s2)
-            )
-            v = sum(
-                z[s].sum()
-                * (s.size - z[s].sum())
-                / (s.size * (s.size - 1))
-                * np.sum(((rankdata(x[s, 0]) - (s.size + 1) / 2) / (s.size + 1)) ** 2)
-                for s in (s1, s2)
-            )
-            assert np.isclose(res.z[0], t / np.sqrt(v))
+            w = np.array([8 * 12 / 21, 10 * 20 / 31])
+            w = w / w.sum()
+            num = den = 0.0
+            for wk, s in zip(w, (s1, s2), strict=True):
+                a1, a0 = x[s, 0][z[s] == 1], x[s, 0][z[s] == 0]
+                P1 = ((a0[None, :] < a1[:, None]) + 0.5 * (a0[None, :] == a1[:, None])).sum(1)
+                P0 = ((a1[None, :] < a0[:, None]) + 0.5 * (a1[None, :] == a0[:, None])).sum(1)
+                n1, n0 = a1.size, a0.size
+                num += wk * (P1.mean() / n0 - 0.5)
+                den += wk**2 * (P1.var(ddof=1) / (n1 * n0**2) + P0.var(ddof=1) / (n0 * n1**2))
+            assert np.isclose(res.z[0], num / np.sqrt(den))
     assert abs(np.mean(rej) - 0.05) < 3 * np.sqrt(0.05 * 0.95 / 300)
+
+
+def test_rank_studentised_valid_under_unequal_spread():
+    """H0: relative effect 1/2 with a 4-fold SD difference and 15 vs 60 samples: the studentised
+    permutation test holds its level, the unstudentised van Elteren score does not."""
+    from scipy.stats import norm
+
+    from microflow.inference.rank import stratified_rank_test
+
+    rng = np.random.default_rng(7)
+    ps, pv = [], []
+    for rep in range(12):
+        z = np.r_[np.ones(15), np.zeros(60)]
+        x = np.where(z[:, None] == 1, rng.normal(0, 4, (75, 50)), rng.normal(0, 1, (75, 50)))
+        r = stratified_rank_test(x, z, [np.arange(75)], B=399, seed=rep)
+        ps.append(r.p)
+        pv.append(2 * norm.sf(np.abs(r.z_ve)))
+    rej_s, rej_v = np.mean(np.concatenate(ps) <= 0.05), np.mean(np.concatenate(pv) <= 0.05)
+    assert abs(rej_s - 0.05) < 0.025 and rej_v > 0.10
 
 
 def test_rank_omnibus_calibrated_and_detects_typical_shift():
     """Weighted rank omnibus: level ~ 0.05 under exchangeability; detects a median shift masked in the mean."""
-    from microflow.inference.rank import van_elteren
+    from microflow.inference.rank import stratified_rank_test
 
     rng = np.random.default_rng(11)
     w = rng.uniform(0.5, 2.0, 6)
@@ -360,11 +380,11 @@ def test_rank_omnibus_calibrated_and_detects_typical_shift():
             r.permutation(np.r_[np.ones(10), np.zeros(14)]),
             r.permutation(np.r_[np.ones(12), np.zeros(24)]),
         ]
-        rej.append(van_elteren(x, z, strata, B=199, seed=rep, weights=w).p_omnibus <= 0.05)
+        rej.append(stratified_rank_test(x, z, strata, B=199, seed=rep, weights=w).p_omnibus <= 0.05)
     assert abs(np.mean(rej) - 0.05) < 3 * np.sqrt(0.05 * 0.95 / 300)
     # most cases a little higher, a few controls very high: rank omnibus sees it
     z = np.r_[np.ones(30), np.zeros(30)]
     x = np.r_[rng.lognormal(0.8, 0.5, (30, 6)), rng.lognormal(0.0, 0.5, (30, 6))]
     x[30:33] *= 60
     assert x[:30].mean() < x[30:].mean()
-    assert van_elteren(x, z, [np.arange(60)], B=999, seed=0, weights=w).p_omnibus <= 0.01
+    assert stratified_rank_test(x, z, [np.arange(60)], B=999, seed=0, weights=w).p_omnibus <= 0.01

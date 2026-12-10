@@ -13,6 +13,7 @@ import warnings
 from pathlib import Path
 from typing import Any
 
+import numpy as np
 import pandas as pd
 from jinja2 import Environment, FileSystemLoader, select_autoescape
 
@@ -164,11 +165,41 @@ def _modules_table(modules: pd.DataFrame, ctx: ContrastContext, spec_modules: di
                 _cell(", ".join(genera) if genera else "n/a"),
                 _cell(fmt_int(m["n_tips"]), m["n_tips"]),
                 _dir_cell(m["net_influx"], ctx)
-                if is_num(m.get("p")) and float(m["p"]) <= 0.05
+                if is_num(m.get("p")) and float(m["p"]) <= ctx.alpha
                 else _cell("not significant", 0),
                 _cell(fmt_pp(m["net_influx"]) + ctx.per_unit, pp_value(m["net_influx"])),
+                _cell(
+                    f"{fmt_pp(m['ci_low'])} to {fmt_pp(m['ci_high'])}"
+                    if is_num(m.get("ci_low"))
+                    else "n/a",
+                    m.get("ci_low"),
+                ),
                 _cell(fmt_num(m.get("internal_kr")), m.get("internal_kr")),
                 _cell(fmt_p(m.get("p")), m.get("p")),
+            ]
+        )
+    return rows
+
+
+def _effects_table(edges: pd.DataFrame, ctx: ContrastContext, n: int = 15) -> list:
+    """Largest estimated changes among named, tested branches, with intervals (estimates, not tests)."""
+    if edges is None or "ci_low" not in edges or "tested" not in edges:
+        return []
+    e = edges[edges["tested"].astype(bool) & ~edges["clade"].astype(str).str.startswith("~")]
+    t = pd.to_numeric(e["t"], errors="coerce")
+    e = e[np.isfinite(t)].reindex(t.abs().sort_values(ascending=False).index).head(n)
+    rows = []
+    for _, r in e.iterrows():
+        sig = is_num(r.get("q_bh")) and float(r["q_bh"]) <= ctx.fdr
+        rel = r.get("rel_effect_rank")
+        rows.append(
+            [
+                _cell(readable(r), title=str(r["clade"])),
+                _cell(fmt_pp(r["flow"]) + ctx.per_unit, pp_value(r["flow"])),
+                _cell(f"{fmt_pp(r['ci_low'])} to {fmt_pp(r['ci_high'])}", r["ci_low"]),
+                _cell(fmt_p(r["q_bh"]), r["q_bh"]),
+                _cell(fmt_share(rel) if is_num(rel) else "n/a", rel),
+                _cell("finding" if sig else "estimate only", int(sig), "up" if sig else ""),
             ]
         )
     return rows
@@ -240,7 +271,7 @@ def _cards(s: dict, ctx: ContrastContext, n_edges: int) -> list[dict]:
         {
             "label": "Typical-sample branches",
             "value": fmt_int(s.get("n_edges_q05_rank")) if s.get("rank_test") else "–",
-            "hint": "van Elteren rank test, FDR"
+            "hint": "studentised stratified rank test, FDR"
             if s.get("rank_test")
             else "not computed (see text)",
         },
@@ -347,6 +378,8 @@ def render_report(
                 "top_n": top_n,
                 "treebh_rows": _treebh_table(taxa, ctx),
                 "module_rows": _modules_table(modules, ctx, spec.get("modules") or {}),
+                "effect_rows": _effects_table(edges, ctx),
+                "ci_level": fmt_share(1 - ctx.alpha),
                 "modules_png": plots.module_influx_png(modules, ctx) if len(modules) else None,
                 "depth_png": plots.depth_profile_png(s.get("depth_profile") or {}),
                 "volcano_png": plots.volcano_png(edges, ctx),
@@ -361,7 +394,7 @@ def render_report(
     shared_edges = with_readable(run.optional("shared_edges"), desc)
     cons_names, cons_excluded = N.consensus_contrasts(S)
     if len(cons_names) >= 2:
-        fdr = float(spec.get("fdr", 0.05) or 0.05)
+        fdr = float(spec.get("fdr") or spec.get("alpha") or 0.05)
         rows, n_sig = _shared_table(shared_edges, len(cons_names), fdr)
         lp, core = S.get("consensus_lp") or {}, S.get("consensus_core") or {}
         shared = {
@@ -508,7 +541,9 @@ def render_markdown_summary(run_dir: str | Path | RunResult, *, top_n: int = 10)
             S,
             with_readable(run.optional("shared_edges"), desc),
             distances=run.optional("distances"),
-            fdr=float((M.get("spec") or {}).get("fdr", 0.05) or 0.05),
+            fdr=float(
+                (M.get("spec") or {}).get("fdr") or (M.get("spec") or {}).get("alpha") or 0.05
+            ),
         )
         if sh:
             lines += ["", "## Shared across contrasts", ""] + [f"- {x}" for x in sh]

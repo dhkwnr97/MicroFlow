@@ -77,7 +77,11 @@ class AnalysisSpec(BaseModel):
     contrasts: list[ContrastSpec]
     permutations: int = Field(9999, ge=99)
     seed: int = 20261129
-    fdr: float = Field(0.05, gt=0, lt=1)
+    # One significance level for every decision in a run (METHODS 4.6): ``alpha`` for single tests
+    # (overall omnibus decision, modules, coherence, atlas gating) and, unless set separately, the
+    # same value as the false discovery rate of the branch (BH) and taxon (TreeBH) lists.
+    alpha: float = Field(0.05, gt=0, lt=1)
+    fdr: float | None = Field(None, gt=0, lt=1)
     tau: float = Field(0.1, gt=0, lt=1)
     concentration_permutations: int = Field(999, ge=99)
     coherence_permutations: int = Field(199, ge=19)
@@ -87,4 +91,13 @@ class AnalysisSpec(BaseModel):
         0.05, ge=0, lt=1
     )  # branches present in fewer samples are not tested
     pc_u: int | None = None
+    rank_test: bool = (
+        True  # studentised stratified rank check beside the mean tests (binary contrasts)
+    )
     modules: dict[str, list[str]] = Field(default_factory=lambda: dict(DEFAULT_MODULES))
+
+    @model_validator(mode="after")
+    def _levels(self) -> AnalysisSpec:
+        if self.fdr is None:
+            self.fdr = self.alpha
+        return self

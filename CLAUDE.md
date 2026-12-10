@@ -19,8 +19,8 @@ Methods reference: `docs/v2/METHODS.md`. Plan: `docs/v2/MICROFLOW_V2_PRD.md`. In
 | Path | Role |
 |---|---|
 | `src/microflow/tree` | Newick parser, preorder `Tree`, pruning |
-| `src/microflow/taxonomy` | GTDB r226 reference, SGB→GTDB, NCBI→GTDB crosswalk, placement |
-| `src/microflow/io` | format detection and readers (MetaPhlAn 3/4, mOTUs, GMrepo, generic), bundle, validator, Metalog |
+| `src/microflow/taxonomy` | GTDB r226 reference, SGB→GTDB, NCBI→GTDB crosswalk, placement, name vocabulary and checks (`names`) |
+| `src/microflow/io` | format detection and readers (MetaPhlAn 3/4, mOTUs, GMrepo, generic), `convert` (BIOM, QIIME 2, ASV + taxonomy, Kraken 2, Bracken, GTDB-Tk), bundle, validator, Metalog |
 | `src/microflow/engine` | `TransportSpace`, transport regression, consensus LP, architecture, nosology, cross-fitting |
 | `src/microflow/inference` | permutations (Freedman–Lane), GPD tails, BH/BY, partial conjunction, TreeBH, null models |
 | `src/microflow/confounders` | ATC drug flags, depth, predicted load |
@@ -29,7 +29,9 @@ Methods reference: `docs/v2/METHODS.md`. Plan: `docs/v2/MICROFLOW_V2_PRD.md`. In
 | `src/microflow/atlas` | atlas package build, load, comparison with permutation calibration |
 | `src/microflow/report`, `viz` | self-contained HTML report, tree figures, plain-language narrative |
 | `src/microflow/cli`, `agent`, `analyst` | Typer CLI, design wizard, MCP server, optional LLM explanation with guardrails |
-| `scripts/data`, `scripts/analysis` | numbered pipelines (data ingestion, atlas, benchmark, figures) |
+| `scripts/data`, `scripts/analysis`, `scripts/validation` | numbered pipelines (data ingestion, atlas, benchmark, paper analyses 6x) and validation (blinded rounds, atlas null calibration) |
+| `llm_kit/` | four instruction files for converting other formats with an LLM (checked by `microflow names check`) |
+| `notebooks/` | Google Colab notebook for users without a local installation |
 | `legacy/v1/` | v1 code kept for reference; never import |
 | `microflow_data/` | data (untracked): `raw/` read-only, `reference/` derived caches |
 | `runs/` | run outputs (untracked) |
@@ -59,3 +61,6 @@ Methods reference: `docs/v2/METHODS.md`. Plan: `docs/v2/MICROFLOW_V2_PRD.md`. In
 - 2026-11-30: $C_\tau$ looked "less concentrated than random" on real data → $C_\tau$ measures few-tip concentration; deep coherent shifts lower it → test coherence with the design-calibrated null.
 - 2026-11-30: N2 null conditioned away a planted clade effect → strata were built from pooled (case+control) abundance → use control-group abundance.
 - 2026-11-30: GPD p-values combined with MC p by `min` → biased low → the accepted GPD estimate replaces the MC value.
+- 2026-12-10: van Elteren branch tests rejected 0.16 at nominal 0.05 under unequal spread → the score tests exchangeability, not p = 1/2 → studentised stratified Brunner–Munzel statistic (METHODS 4.4a).
+- 2026-12-10: SILVA 138 taxonomy strings start with `d__` like GTDB → treating them as GTDB lineages mis-places informal groups → `io.convert.detect_style` decides; never assume `d__` means GTDB.
+- 2026-12-10: names from memory are wrong for r226 (e.g. `p__Bacillota_A` no longer exists; `s__Prevotella copri` does) → check every converted name with `microflow names check`.

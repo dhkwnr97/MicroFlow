@@ -202,3 +202,30 @@ they do, not that they are validated; a further blinded round would be needed fo
   so a within-family contrast is expected to dilute it; the miss is reported, not explained away.
 * Across the three rounds: 0 of 11 permuted datasets produced a signal; 5 of 11 true-label datasets
   did (both with ≥ 100 per group, and 3 of the 9 smaller ones); no case group was ever called wrongly.
+
+## Re-scoring at the single significance level of 2.1 (α = 0.05)
+
+The blinded rounds used a stricter, pre-specified detection rule ($p\le0.01$; round 3 on the combined
+p). Version 2.1 uses one level, $\alpha=0.05$, for every decision (METHODS §4.6). The omnibus tests
+and the decision rule are unchanged in 2.1, so the recorded p-values (`calls_input.tsv` of each
+round) can be re-scored without re-running anything:
+
+| Dataset | Labels | Rule of the round | p | Call at 0.01 | Call at 0.05 |
+|---|---|---|---|---|---|
+| D01, D03, D05, D08, D09 | permuted | mean omnibus | 0.24, 0.58, 0.40, 0.074, 0.66 | no signal | no signal |
+| R01, R04, R05 | permuted | mean omnibus | 0.88, 0.51, 0.46 | no signal | no signal |
+| T01, T04, T06 | permuted | combined | 1.0, 1.0, 1.0 | no signal | no signal |
+| D02, D04, D06, D07 | true | mean omnibus | 0.0019, 0.0001, 0.0001, 0.0004 | signal | signal |
+| D10 (22 per group) | true | mean omnibus | 0.23 | no signal | no signal |
+| R02 gastrectomy (42 per group) | true | mean omnibus | 0.022 | **no signal** | **signal** |
+| R03 (36 per group), R06 (22 per group) | true | mean omnibus | 0.70, 0.42 | no signal | no signal |
+| T02 IBD families | true | combined | 0.0002 | signal | signal |
+| T03 autism (21 per group), T05 Sinha CRC (42 per group) | true | combined | 0.060, 0.054 | no signal | no signal |
+
+At either level none of the 11 permuted datasets gave a signal. Because a correct permutation test
+rejects a permuted dataset with probability about α, this result checks the implementation rather
+than demonstrating specificity in hard cases: with 0 of 11 the one-sided 95% upper bound of the
+false-signal rate is 24%. Specificity under batch effects that are not removed by permutation is
+studied separately (semi-synthetic batches, `PAPER_ANALYSES_v2.1.md`). At 0.05
+the gastrectomy dataset of round 2 is detected by the mean omnibus alone; the two round-3 datasets of
+about 20 and 40 per group remain just above the threshold.

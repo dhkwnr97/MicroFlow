@@ -181,13 +181,27 @@ footer { margin-top: 50px; font-size: 12.5px; color: var(--muted); }
   <h3>Predefined taxon modules</h3>
   {% if c.module_rows %}
   <div class="table-wrap"><table class="sortable">
-    <thead><tr><th>module</th><th>genera</th><th>tips</th><th>direction</th><th>net change</th><th>internal transport</th><th>p</th></tr></thead>
+    <thead><tr><th>module</th><th>genera</th><th>tips</th><th>direction</th><th>net change</th><th>{{ c.ci_level }} CI</th><th>internal transport</th><th>p</th></tr></thead>
     <tbody>
     {% for r in c.module_rows %}<tr>{% for x in r %}<td data-sort="{{ x.sort }}"{% if x.cls %} class="{{ x.cls }}"{% endif %}>{{ x.text }}</td>{% endfor %}</tr>{% endfor %}
     </tbody></table></div>
   {% if c.modules_png %}<figure><img alt="module changes" src="data:image/png;base64,{{ c.modules_png }}"></figure>{% endif %}
   {% else %}
   <p class="muted">No predefined modules were analysed.</p>
+  {% endif %}
+
+  <h3>Effect sizes and what this study could detect</h3>
+  {% if c.effect_rows %}
+  <p class="muted">The largest estimated changes among named, tested branches, whether significant or not, with
+  {{ c.ci_level }} confidence intervals (HC3 standard errors). &ldquo;Estimate only&rdquo; rows did not pass the FDR
+  {{ c.fdr }} threshold: their direction is not established. &ldquo;Typical case &gt; control&rdquo; is the stratified
+  probability that a case sample carries more of the lineage than a control sample of the same stratum (50% = no tendency).
+  The detection limits of this design are given in the summary above.</p>
+  <div class="table-wrap"><table class="sortable">
+    <thead><tr><th>clade</th><th>change</th><th>{{ c.ci_level }} CI</th><th>q (BH)</th><th>typical case &gt; control</th><th>status</th></tr></thead>
+    <tbody>
+    {% for r in c.effect_rows %}<tr>{% for x in r %}<td data-sort="{{ x.sort }}"{% if x.cls %} class="{{ x.cls }}"{% endif %}{% if x.title %} title="{{ x.title }}"{% endif %}>{{ x.text }}</td>{% endfor %}</tr>{% endfor %}
+    </tbody></table></div>
   {% endif %}
 
   <h3>Depth and branch-level overview</h3>

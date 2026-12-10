@@ -1,5 +1,53 @@
 # Changelog
 
+## 2.1.0 (2026-12-10)
+
+### Statistics (docs/v2/METHODS.md §4.4a, §4.6, §4.7, §12 rows 23-27)
+
+* Branch and module rank tests are now **studentised** (stratified Brunner–Munzel statistic with van
+  Elteren weights, permutation p-values; normal approximation only for very large data). They test
+  whether a typical case carries more of a lineage than a typical control (relative effect 1/2) and
+  stay calibrated when the groups differ in spread (0.055 at nominal 0.05, where the unstudentised
+  score gave 0.160). The relative effect is reported per branch and module. The rank omnibus and the
+  co-primary decision rule are unchanged.
+* Continuous covariates (age, BMI) no longer switch the rank test off: they enter as within-study
+  quantile groups (tertiles; median splits when there are several).
+* One significance level, `alpha` (default 0.05), for every decision; `fdr` defaults to it. The
+  report, CLI, plots and atlas gating use it.
+* Effect sizes with confidence intervals for every branch and module, significant or not, and the
+  minimum detectable effect of the design (median over genera, discovery factor, sample-size
+  scaling) in the summary and the report.
+* The overall test is described everywhere as a test of any distributional difference.
+
+### Inputs
+
+* `microflow convert`: BIOM (JSON/HDF5), QIIME 2 `table.qza` + `taxonomy.qza`, ASV/OTU tables with
+  SILVA, Greengenes, Greengenes2, RDP or DADA2 taxonomies, Kraken 2 reports, Bracken outputs and
+  GTDB-Tk + CoverM MAG tables, with a per-feature conversion report.
+* `microflow names list` / `microflow names check`: the GTDB r226 vocabulary, and a check that every
+  name in a converted table exists.
+* `llm_kit/`: four instruction files (context, harness, skill, loop) for converting other formats
+  with ChatGPT, Claude or Gemini, verified by `microflow names check`.
+* New extra `formats` (h5py).
+
+### Atlas
+
+* The reference atlas `atlas_all_v2.1` is built from all eligible Metalog studies (CRC 13 studies,
+  PD 10, CDI 7, CD 5, UC 5, T2D 4, adenoma 4, HIV 3). The discovery-half atlas of 2.0 remains
+  available (`MICROFLOW_ATLAS_URL`, `MICROFLOW_ATLAS_SHA256`, `MICROFLOW_ATLAS_NAME`).
+* Calibration of `atlas compare` under the global null measured on held-out real data
+  (docs/v2/validation/ATLAS_NULL_CALIBRATION.md).
+
+### Usability and documentation
+
+* Google Colab notebook (`notebooks/MicroFlow_Colab.ipynb`).
+* Installation documented and tested for Linux / Windows WSL2 (Ubuntu); CI runs on Ubuntu.
+* Claims reworded: the periodontal module is a recurrent, not a CRC-specific, signal; the held-out
+  analysis is internally pre-specified, not externally registered; the permuted blinded datasets
+  check the implementation.
+* Paper analysis scripts: `scripts/analysis/61_scalefree_omnibus.py`,
+  `62_semisynthetic_batch.py`; `scripts/validation/atlas_null_calibration.py`.
+
 ## 2.0.0 (2026-11-30)
 
 First public release of MicroFlow version 2, a rewrite of version 1 (which remains on the `main`

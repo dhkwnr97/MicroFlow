@@ -78,6 +78,7 @@ class PermutationResult:
     t_module: np.ndarray | None
     p_omnibus: float  # KR norm of beta: distributional test (any difference)
     gpd_used: np.ndarray  # bool (E,)
+    se_module: np.ndarray | None = None  # HC3 standard errors of the module masses
 
 
 @dataclass
@@ -262,6 +263,7 @@ def run_permutations(
         t_module=t_obs[E:] if Mm is not None else None,
         p_omnibus=float((cnt_kr + 1) / (B + 1)),
         gpd_used=used,
+        se_module=np.sqrt(V[E:]) if Mm is not None else None,
     )
 
 

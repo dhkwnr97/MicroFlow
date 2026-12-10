@@ -45,6 +45,11 @@ atlas_app = typer.Typer(
     no_args_is_help=True, help="Compare a run with the reference atlas, or build an atlas."
 )
 app.add_typer(atlas_app, name="atlas")
+names_app = typer.Typer(
+    no_args_is_help=True,
+    help="GTDB name list and checks for tables converted outside MicroFlow (e.g. with an LLM).",
+)
+app.add_typer(names_app, name="names")
 
 console = Console()
 err_console = Console(stderr=True)
@@ -660,6 +665,158 @@ run = app.command("run", help="Same as 'analyze' (kept for compatibility).")(
 )
 
 
+@app.command("convert")
+@friendly
+def convert_cmd(
+    table: Annotated[
+        Path,
+        typer.Argument(
+            help="Feature table: BIOM (.biom), QIIME 2 table.qza, ASV/OTU table (TSV/CSV/XLSX), a "
+            "folder of Kraken 2 reports or Bracken outputs, or a GTDB-Tk summary."
+        ),
+    ],
+    out: Annotated[
+        Path, typer.Option("--out", "-o", help="Profile table to write (.tsv or .csv).")
+    ] = Path("profiles_gtdb.tsv"),
+    taxonomy: Annotated[
+        Path | None,
+        typer.Option(
+            "--taxonomy",
+            "-t",
+            help="Taxonomy: QIIME 2 taxonomy.qza / taxonomy.tsv, or a DADA2 taxonomy table.",
+        ),
+    ] = None,
+    abundance: Annotated[
+        Path | None,
+        typer.Option(help="GTDB-Tk input only: genome x sample abundance table (e.g. CoverM)."),
+    ] = None,
+    fmt: Annotated[
+        str, typer.Option("--from", help="Input format (default: auto-detect).")
+    ] = "auto",
+    style: Annotated[
+        str,
+        typer.Option(help="Naming system of the taxonomy: auto, gtdb, silva, greengenes, ncbi."),
+    ] = "auto",
+    check: Annotated[
+        bool, typer.Option("--check/--no-check", help="Check names against GTDB r226.")
+    ] = True,
+) -> None:
+    """Convert a first-processed table (16S/ITS ASV tables, BIOM, QIIME 2, Kraken 2, Bracken,
+    GTDB-Tk MAGs) into a profile table that MicroFlow places on the GTDB tree."""
+    from microflow import api
+    from microflow.io.convert import CONVERT_FORMATS, STYLES, ConvertError, convert
+
+    if fmt not in CONVERT_FORMATS:
+        raise CLIError(f"Unknown --from {fmt!r}.", f"Choose one of: {', '.join(CONVERT_FORMATS)}.")
+    if style not in STYLES:
+        raise CLIError(f"Unknown --style {style!r}.", f"Choose one of: {', '.join(STYLES)}.")
+    ref = None
+    if check:
+        try:
+            with console.status("Loading the GTDB reference tree ..."):
+                ref = api.load_reference()
+        except FileNotFoundError as e:
+            raise CLIError(
+                "The GTDB reference is not installed, so names cannot be checked.",
+                "Run 'microflow setup' once, or add --no-check to convert without checking.",
+            ) from e
+    try:
+        res = convert(table, taxonomy=taxonomy, abundance=abundance, fmt=fmt, style=style, ref=ref)
+    except ConvertError as e:
+        raise CLIError(str(e), e.suggestion) from e
+    path, rep = res.write(out)
+    for n in res.notes:
+        console.print(f"  - {escape(n)}")
+    t = Table(title="Conversion")
+    t.add_column("item")
+    t.add_column("value")
+    t.add_row("input format", res.source_format)
+    t.add_row("naming system", res.style)
+    t.add_row("features in / out", f"{len(res.report)} / {len(res.table)}")
+    t.add_row("samples", str(res.table.shape[1]))
+    console.print(t)
+    console.print(f"[green]Profile table written to[/green] {escape(str(path))}")
+    console.print(f"What happened to every feature: {escape(str(rep))}")
+    console.print(
+        "Next: microflow validate "
+        + escape(str(path))
+        + " --metadata <samples.csv>, then microflow wizard / analyze with the same file."
+    )
+
+
+@names_app.command("list")
+@friendly
+def names_list(
+    rank: Annotated[
+        str, typer.Option(help="Rank: phylum, class, order, family, genus, species.")
+    ] = "genus",
+    out: Annotated[Path, typer.Option("--out", "-o", help="File to write (.tsv).")] = Path(
+        "gtdb_r226_genus.tsv"
+    ),
+) -> None:
+    """Write every GTDB name of one rank with its lineage (the allowed vocabulary for conversions)."""
+    from microflow import api
+    from microflow.taxonomy.gtdb import RANK_NAMES
+    from microflow.taxonomy.names import gtdb_names
+
+    if rank not in RANK_NAMES:
+        raise CLIError(f"Unknown rank {rank!r}.", f"Choose one of: {', '.join(RANK_NAMES)}.")
+    with console.status("Loading the GTDB reference tree ..."):
+        ref = api.load_reference()
+    tab = gtdb_names(ref, rank)
+    Path(out).parent.mkdir(parents=True, exist_ok=True)
+    tab.to_csv(out, sep="\t", index=False)
+    console.print(f"[green]{len(tab)} {rank} names written to[/green] {escape(str(out))}")
+
+
+@names_app.command("check")
+@friendly
+def names_check(
+    table: Annotated[
+        Path,
+        typer.Argument(
+            help="Profile table whose first column holds GTDB lineages, or a mapping table with a "
+            "'gtdb_lineage' or 'microflow_feature' column."
+        ),
+    ],
+    out: Annotated[
+        Path | None, typer.Option("--out", "-o", help="Write the per-name check (.tsv).")
+    ] = None,
+) -> None:
+    """Check that every name in a converted table exists in GTDB r226 (catches invented names)."""
+    from microflow import api
+    from microflow.taxonomy.names import check_lineages
+
+    sep = "," if table.suffix.lower() == ".csv" else "\t"
+    df = pd.read_csv(table, sep=sep, dtype=str)
+    col = next((c for c in ("gtdb_lineage", "microflow_feature") if c in df.columns), df.columns[0])
+    labels = df[col].fillna("").astype(str)
+    labels = labels[labels.str.contains("__")]
+    if labels.empty:
+        raise CLIError(
+            f"No GTDB-style lineages (d__...;g__...) found in column {col!r} of {table.name}.",
+            "Lineages must use rank prefixes, e.g. d__Bacteria;p__Bacillota_A;...;g__Blautia_A.",
+        )
+    with console.status("Loading the GTDB reference tree ..."):
+        ref = api.load_reference()
+    res = check_lineages(ref, labels)
+    bad = res[~res["ok"]]
+    console.print(
+        f"{len(res)} lineages checked: {int(res['ok'].sum())} fully valid, {len(bad)} with names that "
+        "are not in GTDB r226 (placed at a higher rank or not at all)."
+    )
+    if len(bad):
+        t = Table(title="Names not found in GTDB r226 (first 20)")
+        for c in ("label", "placed_at", "unknown_names"):
+            t.add_column(c)
+        for _, r in bad.head(20).iterrows():
+            t.add_row(escape(r["label"][-70:]), r["placed_at"], escape(r["unknown_names"]))
+        console.print(t)
+    if out:
+        res.to_csv(out, sep="\t", index=False)
+        console.print(f"Full check written to {escape(str(out))}")
+
+
 @app.command("map")
 @friendly
 def map_cmd(
@@ -788,7 +945,7 @@ def _explain_one(run_, name: str) -> tuple[str, str]:
         return (
             f"{s.get('n_samples')} samples; overall shift p = "
             f"{s.get('p_omnibus_combined', s.get('p_omnibus'))}; "
-            f"{s.get('n_edges_q05')} branches with q <= 0.05.",
+            f"{s.get('n_edges_q05')} branches with q <= {s.get('fdr', 0.05)}.",
             "summary",
         )
 
@@ -1084,6 +1241,7 @@ def atlas_compare(
     console.print(t)
     try:
         summ = json.loads((Path(run_dir) / "summary.json").read_text())["contrasts"]
+        alpha = max(float(v.get("alpha") or 0.05) for v in summ.values()) if summ else 0.05
         weak = [
             n
             for n, v in summ.items()
@@ -1093,14 +1251,14 @@ def atlas_compare(
                     if v.get("p_omnibus_combined") is not None
                     else v.get("p_omnibus", 1.0)
                 )
-                <= 0.05
+                <= float(v.get("alpha") or 0.05)
             )
         ]
     except (OSError, KeyError, ValueError):
-        weak = []
+        weak, alpha = [], 0.05
     if weak:
         console.print(
-            "[yellow]No overall difference (omnibus p > 0.05) for: "
+            f"[yellow]No overall difference (omnibus p > {alpha:g}) for: "
             + escape(", ".join(weak))
             + ". A similarity with the atlas is not interpretable without a difference.[/yellow]"
         )

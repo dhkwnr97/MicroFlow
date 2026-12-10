@@ -355,6 +355,7 @@ MetaPhlAn 버전과 DB 이름(`#mpa_v…` 헤더)을 반드시 읽어 `namespace
 
 ### R-7 일반 QIIME 2 / BIOM
 `.qza`는 zip. `metadata.yaml`의 `type`이 `FeatureTable[Frequency]`면 `read_count`. 계통 정보(`FeatureData[Taxonomy]`)가 있으면 `features.tsv`의 `lineage`에 반영.
+v2.1부터는 R-10의 `microflow convert`가 이 경로를 대신한다.
 
 ---
 
@@ -425,7 +426,21 @@ SAMP001	d__Bacteria;...;s__Odoribacter sp905193145	153
 
 ---
 
+### R-10 1차 가공 표의 변환 (`microflow convert`, v2.1)
+
+| 규칙 | 내용 |
+|---|---|
+| R-10.1 지원 입력 | BIOM 1.0(JSON)·2.1(HDF5, `[formats]` extra의 h5py), QIIME 2 `table.qza` + `taxonomy.qza`/`taxonomy.tsv`, ASV/OTU 표(TSV/CSV/XLSX, 방향 자동) + 분류표(QIIME 2 `Feature ID`/`Taxon`, DADA2 `Kingdom`…`Species`, 2열 표), Kraken 2 report(표본당 1파일), Bracken 출력(표본당 1파일), GTDB-Tk `*.summary.tsv` + 게놈×표본 풍부도표(CoverM) |
+| R-10.2 명명 체계 판별 | `D_n__` → SILVA(≤132), `k__` → Greengenes 13_8, `d__` + `_A`형 접미사·`sp000…` → GTDB/Greengenes2, `d__` + `uncultured`/`_group`/`UCG-` → SILVA 138, 열 형식 → RDP/DADA2, Kraken 2/Bracken → NCBI. `--style`로 강제 가능 |
+| R-10.3 이름 정리 | `uncultured`, `metagenome`, `unidentified`, `Incertae Sedis` 등은 그 계급을 비운다. SILVA 비공식 군(`*_group`, `UCG-*`, `[Eubacterium]…`, `Prevotella_9` 같은 번호 속)은 속을 비우고 과(family) 이상에 둔다. `Escherichia-Shigella` → *Escherichia*, `Clostridium_sensu_stricto_N` → *Clostridium*. 종명이 소명만 있으면(Greengenes, DADA2) 속명을 붙인다 |
+| R-10.4 GTDB 대응 | GTDB 계열 이름은 그대로 두고 r226에 있는 가장 깊은 이름까지 남긴다. NCBI 계열 이름(SILVA, Greengenes, RDP, Kraken 2/Bracken)은 종·속 이름을 게놈 기반 NCBI → GTDB 교차표(GTDB 메타데이터 다수결)로 옮기고, 교차표가 없으면 이름을 직접 대조한다(GTDB가 쪼개거나 바꾼 속에서는 근사) |
+| R-10.5 출력 | GTDB 계통 문자열(`d__…;…;g__…`)을 행 이름으로 하는 넓은 표(값은 원본 그대로, 같은 계통은 합산)와, 입력 특성마다 원래 분류·변환 결과·해상 계급·방법·메모를 적은 `*_conversion_report.tsv` |
+| R-10.6 그 밖의 형식 | `llm_kit/`의 4개 파일(CONTEXT, HARNESS, SKILL, LOOP)을 LLM에 주고 변환한 뒤 `microflow names check`로 모든 이름이 GTDB r226에 있는지 확인한다. 유전자·경로·대사체·단백질 표는 분석 대상이 아니다 |
+
 ## 11. LLM 변환기용 프롬프트 템플릿
+
+v2.1부터 사용자용 LLM 변환 지침은 저장소의 `llm_kit/`에 있다(R-10.6). 아래 템플릿은 번들 제작자(개발용)를 위한 것이다.
+
 ```text
 역할: 당신은 MicroFlow v2 입력 변환기입니다. docs/v2/INPUT_SPEC_v2.md(이하 SPEC)를 처음부터 끝까지 읽고 따르세요.
 입력: raw 경로 <경로>, 원천 설명 <URL/DOI>, 목표 dataset_id <id>.
@@ -460,4 +475,5 @@ SAMP001	d__Bacteria;...;s__Odoribacter sp905193145	153
 | 버전 | 날짜 | 내용 |
 |---|---|---|
 | 2.0.0-draft.1 | 2026-11-29 | 최초 초안(PRD MF-V2-PRD와 동시 작성) |
+| 2.1.0 | 2026-12-10 | R-10 추가: `microflow convert`(BIOM, QIIME 2, ASV+분류표, Kraken 2, Bracken, GTDB-Tk)와 `llm_kit/`, `microflow names` |
 | 2.0.0-draft.2 | 2026-11-29 | R-6.1~R-6.6 추가: MetaPhlAn 4.3(DB `mpa_vJan26_CHOCOPhlAnSGB_202611`, `t__EGB` 진핵생물 행 분리, `#Average read length`, long-read, `sgb_to_gtdb_profile.py` 수정판, GTDB r220) |

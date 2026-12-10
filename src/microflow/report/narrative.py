@@ -11,6 +11,7 @@ Rules
 
 from __future__ import annotations
 
+import numpy as np
 import pandas as pd
 
 from microflow.report.common import (
@@ -42,15 +43,16 @@ __all__ = [
 
 
 # ------------------------------------------------------------------ helpers
-def verdict(p) -> str:
+def verdict(p, alpha: float = 0.05) -> str:
+    """Plain-language reading of a p-value at the run's significance level ``alpha``."""
     if not is_num(p):
         return "could not be tested"
     p = float(p)
-    if p <= 0.001:
+    if p <= min(0.001, alpha / 50):
         return "is statistically very clear"
-    if p <= 0.05:
+    if p <= alpha:
         return "is statistically clear"
-    if p <= 0.10:
+    if p <= 2 * alpha:
         return "is borderline (weak evidence)"
     return "cannot be distinguished from chance"
 
@@ -134,7 +136,9 @@ def overview(summary_json: dict, manifest: dict | None = None) -> list[str]:
     cons = s.get("contrasts", {}) or {}
     names = list(cons)
     ref = reference_name((manifest or {}).get("reference"))
-    fdr = float(((manifest or {}).get("spec") or {}).get("fdr", 0.05) or 0.05)
+    spec = (manifest or {}).get("spec") or {}
+    alpha = float(spec.get("alpha") or 0.05)
+    fdr = float(spec.get("fdr") or alpha)
     out = []
     listing = ", ".join(f"“{n}”" for n in names) if names else "no contrasts"
     out.append(
@@ -153,7 +157,8 @@ def overview(summary_json: dict, manifest: dict | None = None) -> list[str]:
         c = cons[n]
         po = _p_overall(c)
         out.append(
-            f"{n}: the overall shift {verdict(po)} (omnibus p = {fmt_p(po)}); "
+            f"{n}: the overall difference {verdict(po, alpha)} (omnibus p = {fmt_p(po)}, "
+            f"significance level {alpha:g}); "
             f"{_plural(c.get('n_edges_q05'), 'branch', 'branches')} changed at FDR {fmt_share(fdr)} and "
             f"{_plural(c.get('n_taxa_treebh'), 'named taxon', 'named taxa')} were selected by TreeBH."
         )
@@ -174,6 +179,7 @@ def contrast_summary(
     """Plain-language sentences for one contrast from its summary dict and tables."""
     s = summary or {}
     fdr = ctx.fdr if ctx else 0.05
+    alpha = ctx.alpha if ctx else 0.05
     per = ctx.per_unit if ctx else ""
     comparison = ctx.comparison if ctx else "between cases and controls"
     out: list[str] = []
@@ -186,21 +192,25 @@ def contrast_summary(
     if is_num(s.get("p_omnibus_rank")):
         pc = s.get("p_omnibus_combined")
         out.append(
-            f"{lead}, the overall difference in microbial profiles {comparison} {verdict(pc)} "
-            f"(p = {fmt_p(pc)}, the smaller of two omnibus permutation tests doubled: one for the mean "
-            f"shift of relative mass along the tree, p = {fmt_p(s.get('p_omnibus'))}, and one for shifts "
-            f"in typical samples, p = {fmt_p(s.get('p_omnibus_rank'))}; {fmt_int(B)} permutations"
-            f"{_floor_note(min(float(s['p_omnibus']), float(s['p_omnibus_rank'])), B)})."
+            f"{lead}, the overall difference in microbial profiles {comparison} {verdict(pc, alpha)} "
+            f"(p = {fmt_p(pc)} at significance level {alpha:g}). This is the smaller of two "
+            f"omnibus permutation tests of any difference, doubled: one built on the mean flow of "
+            f"relative abundance along the tree (p = {fmt_p(s.get('p_omnibus'))}) and one on "
+            f"within-stratum ranks (p = {fmt_p(s.get('p_omnibus_rank'))}); {fmt_int(B)} permutations"
+            f"{_floor_note(min(float(s['p_omnibus']), float(s['p_omnibus_rank'])), B)}. Both ask "
+            "whether the profiles of the two groups could have come from the same distribution, so "
+            "they react to a shift and to a difference in spread; the branch-level results below "
+            "say where and how."
         )
     else:
         out.append(
             f"{lead}, the overall difference in microbial profiles {comparison} "
-            f"{verdict(s.get('p_omnibus'))} (omnibus permutation test of any difference, "
-            f"p = {fmt_p(s.get('p_omnibus'))}, {fmt_int(B)} permutations"
-            f"{_floor_note(s.get('p_omnibus'), B)})."
+            f"{verdict(s.get('p_omnibus'), alpha)} (omnibus permutation test of any difference in "
+            f"distribution, p = {fmt_p(s.get('p_omnibus'))} at significance level {alpha:g}, "
+            f"{fmt_int(B)} permutations{_floor_note(s.get('p_omnibus'), B)})."
         )
     po, n, fr = _p_overall(s), s.get("n_samples"), s.get("case_fraction")
-    if is_num(po) and float(po) > 0.05 and is_num(n) and is_num(fr):
+    if is_num(po) and float(po) > alpha and is_num(n) and is_num(fr):
         small = min(float(fr), 1 - float(fr)) * float(n)
         if small < 50:
             out.append(
@@ -239,7 +249,7 @@ def contrast_summary(
         )
     else:
         msg = f"No individual branch passed the {fmt_share(fdr)} false-discovery threshold"
-        if is_num(_p_overall(s)) and float(_p_overall(s)) <= 0.05:
+        if is_num(_p_overall(s)) and float(_p_overall(s)) <= alpha:
             msg += (
                 ", so the overall shift is spread thinly across many clades rather than concentrated in "
                 "specific ones"
@@ -279,14 +289,15 @@ def contrast_summary(
                 )
     out += technical_sentences(edges, taxa, fdr)
     out += rank_sentences(s, edges, fdr, ctx)
+    out += effect_sentences(s, edges, fdr, ctx)
     if modules is not None and len(modules):
         items, any_sig = [], False
         for _, m in modules.iterrows():
             p = m.get("p")
-            any_sig |= is_num(p) and float(p) <= 0.05
+            any_sig |= is_num(p) and float(p) <= alpha
             pr = m.get("p_rank")
             rank_txt = f"; rank test p = {fmt_p(pr)}" if is_num(pr) else ""
-            any_sig |= is_num(pr) and float(pr) <= 0.05
+            any_sig |= is_num(pr) and float(pr) <= alpha
             items.append(
                 f"{str(m['module']).replace('_', ' ')} {fmt_pp(m['net_influx'])}{per} "
                 f"(p = {fmt_p(p)}{rank_txt})"
@@ -294,7 +305,7 @@ def contrast_summary(
         head = (
             "Predefined taxon modules (net change of the module's relative abundance): "
             if any_sig
-            else "None of the predefined taxon modules changed clearly (all p > 0.05): "
+            else f"None of the predefined taxon modules changed clearly (all p > {alpha:g}): "
         )
         out.append(head + "; ".join(items) + ".")
     coh = s.get("coherence")
@@ -314,7 +325,7 @@ def contrast_summary(
                 )
                 if is_num(noise):
                     txt += f" (pure sampling noise from this study design gives a median of {fmt_num(noise)})"
-            if float(pcal) <= 0.05:
+            if float(pcal) <= alpha:
                 txt += (
                     f". Calibrated against that noise, the pattern is more clade-coherent than chance "
                     f"(p = {fmt_p(pcal)}): related taxa tend to change together"
@@ -327,7 +338,7 @@ def contrast_summary(
             if is_num(pc):
                 txt += f"; the uncalibrated arrangement test gives p = {fmt_p(pc)}"
         elif is_num(ratio) and is_num(pc):
-            if float(pc) <= 0.05 and float(ratio) > 1:
+            if float(pc) <= alpha and float(ratio) > 1:
                 txt += (
                     f"; this is {fmt_num(ratio)} times the value expected when the same taxon-level changes are "
                     f"randomly re-arranged among taxa of similar abundance (p = {fmt_p(pc)}), so related taxa "
@@ -433,7 +444,7 @@ def technical_sentences(
 def rank_sentences(
     s: dict, edges: pd.DataFrame | None, fdr: float, ctx: ContrastContext | None, n_max: int = 4
 ) -> list[str]:
-    """Compare the mean (flow) tests with the typical-sample (van Elteren rank) tests."""
+    """Compare the mean (flow) tests with the typical-sample (studentised stratified rank) tests."""
     if not s.get("rank_test") or edges is None or "q_rank" not in edges:
         note = s.get("rank_test_note")
         return (
@@ -442,7 +453,8 @@ def rank_sentences(
             else []
         )
     out = [
-        f"Typical-sample check (stratified rank test, van Elteren): {fmt_int(s.get('n_edges_q05_rank'))} "
+        f"Typical-sample check (studentised stratified rank test, {s.get('rank_test_note') or 'within strata'}): "
+        f"{fmt_int(s.get('n_edges_q05_rank'))} "
         f"branches differ at a false discovery rate of {fmt_share(fdr)}, against {fmt_int(s.get('n_edges_q05'))} "
         "for the test of mean change."
     ]
@@ -484,6 +496,61 @@ def rank_sentences(
             + ". These are "
             "carried by a subset of samples with large changes."
         )
+    return out
+
+
+def effect_sentences(
+    s: dict, edges: pd.DataFrame | None, fdr: float, ctx: ContrastContext | None
+) -> list[str]:
+    """Effect sizes with intervals and what the design could detect (METHODS 4.7)."""
+    out: list[str] = []
+    alpha = ctx.alpha if ctx else 0.05
+    level = fmt_share(1 - alpha)
+    per = ctx.per_unit if ctx else ""
+    if edges is not None and "ci_low" in edges and "tested" in edges:
+        named = edges[
+            edges["tested"].astype(bool) & ~edges["clade"].astype(str).str.startswith("~")
+        ]
+        named = named[np.isfinite(pd.to_numeric(named["t"], errors="coerce"))]
+        top = named.reindex(named["t"].abs().sort_values(ascending=False).index).head(3)
+        if len(top):
+            items = [
+                f"{readable(r)} {fmt_pp(r['flow'])}{per} ({level} CI {fmt_pp(r['ci_low'])} to "
+                f"{fmt_pp(r['ci_high'])}{'' if float(r['q_bh']) <= fdr else '; not significant after FDR'})"
+                for _, r in top.iterrows()
+            ]
+            out.append(
+                "Largest estimated changes, whatever their significance: "
+                + "; ".join(items)
+                + ". These are estimates with their uncertainty, not discoveries: an interval that "
+                "includes 0 means the direction is not established."
+            )
+    pw = s.get("power") or {}
+    if is_num(pw.get("median_relative_mde_genus")):
+        rel = float(pw["median_relative_mde_genus"])
+        disc = pw.get("discovery_factor")
+        txt = (
+            f"What this study could detect: for a typical genus (median over {fmt_int(pw.get('n_genera'))} "
+            f"genera with at least 0.1% abundance in controls), a change of about {fmt_share(rel)} of its "
+            f"control abundance (a {fmt_num(1 + rel)}-fold rise) is detected with {fmt_share(pw.get('power'))} "
+            f"power when the genus is named in advance (level {alpha:g})"
+        )
+        if is_num(disc):
+            txt += (
+                f"; to be picked out among all {fmt_int(pw.get('branches_tested'))} tested branches it needs "
+                f"about {fmt_num(disc)} times that"
+            )
+        txt += (
+            ". Twice as many samples (same case fraction) lower these limits by a factor of 0.71, four "
+            "times as many by 0.5"
+        )
+        f2 = pw.get("sample_size_factor_for_doubling")
+        if is_num(f2) and float(f2) > 1:
+            txt += (
+                f"; detecting a doubling of a typical genus would need about {fmt_num(f2)} times the "
+                "present number of samples"
+            )
+        out.append(txt + " (normal approximation; a planning guide, not a guarantee).")
     return out
 
 
