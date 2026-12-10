@@ -1,81 +1,49 @@
-# Python
-__pycache__/
-*.py[cod]
-*$py.class
-*.so
-.Python
-*.egg-info/
-.eggs/
-build/
-dist/
-.pytest_cache/
-.coverage
-.coverage.*
-htmlcov/
-.mypy_cache/
-.ruff_cache/
-.hypothesis/
-
-# uv / venv
-.venv/
-venv/
-.python-version
-uv.lock
-
-# IDE
-.vscode/
-.idea/
-*.swp
-*.swo
-.agents/
-.claude/
-AGENTS.md
-CLAUDE.local.md
-CLAUDE.md
-
-# documents
-docs/
-
-# OS
-.DS_Store
-Thumbs.db
-
-# MicroFlow artifacts
-microflow_data/cache/
-microflow_data/processed/
-microflow_data/quarantine/
-# Large immutable / derived data blobs — provenance lives in checksums + the
-# content-hashed manifest.toml SHAs, not in git (raw downloads can be 100s of MB).
-microflow_data/raw/
-microflow_data/embeddings/
-microflow_data/harmonized/
-microflow_data/splits/
-runs/*
-!runs/crc_shotgun_multistudy_v1_pilot/
-!runs/ibd_shotgun_multistudy_v1_pilot/
-
+# data and outputs (never tracked)
+microflow_data/
+runs/
 wandb/
 checkpoints/
 *.pt
 *.ckpt
-*.onnx
-intfiles/*
-!intfiles/results_ibd_crc_summary.md
-
-# cache
-.mypy_cache/
+# secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+# docs: only v2 documents are tracked
+docs/*
+!docs/v2/
+# python
+__pycache__/
+*.py[cod]
+.venv/
 .pytest_cache/
 .ruff_cache/
-AutogluonModels/
-
-
-# Secrets
-.env
-secrets/
-*.key
-*.pem
-
-# Reports (generated)
-report.pdf
-report.html
-artifacts/
+.mypy_cache/
+*.egg-info/
+dist/
+build/
+.coverage
+.coverage.*
+coverage.xml
+htmlcov/
+.tox/
+.nox/
+.ipynb_checkpoints/
+*.log
+# editors / OS
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+# analyst cache inside run folders
+.analyst_cache/
+.hypothesis/
+# local assistant settings and the previous version's working copy (v1 lives on branch main)
+CLAUDE.local.md
+.claude/
+.agents/
+legacy/
+# v1 working notes and logs (budget ledger, needs_check queue)
+intfiles/

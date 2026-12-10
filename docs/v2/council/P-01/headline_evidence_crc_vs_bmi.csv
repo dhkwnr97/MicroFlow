@@ -1,0 +1,12 @@
+dataset,contrast,metric,value,perm_p
+"cMD CRC 7 studies, species",CRC vs control | study+age+sex,W1 PERMANOVA partial R2,0.0108,0.005
+"cMD CRC 7 studies, species",BMI | study+crc+age+sex,W1 PERMANOVA partial R2,0.0007,0.3
+"cMD CRC 7 studies, species",BMI | study+crc+age+sex,Aitchison partial R2,0.0016,0.01
+"cMD CRC 7 studies, species",age | study+crc+sex,W1 partial R2,0.0035,0.005
+"cMD CRC 7 studies, species",study (marginal),W1 R2,0.2155,
+"cMD CRC cases, species",AJCC stage 0-IV | study,W1 partial R2,0.0051,0.05
+"Yachida 2019, genera",Healthy>MP>St0>I/II>III/IV ordinal,Aitchison R2,0.0043,0.06
+"cMD CRC, CLR species RF",CRC LOSO,macro AUROC,0.784,
+"cMD CRC, CLR species RF",BMI LOSO (all),R2,-0.121,
+"cMD CRC, CLR species RF",BMI within-study 5-fold,R2,-0.019,
+"cMD CRC, CLR species RF",age LOSO,R2,0.003,

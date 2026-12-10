@@ -1,496 +1,501 @@
-<!-- MicroFlow — repository front page. Math: block equations use ```math fences (most robust on GitHub); inline math uses $...$. Diagram: Mermaid v11. -->
+<div align="center">
 
 # MicroFlow
 
-**An agent-callable microbiome toolkit built around one mathematical object: the closed-form phylogenetic transport-plan engine.**
+**See which branches of the microbial tree of life move between your groups, with honest statistics, a readable report, and a public disease atlas to compare against.**
 
-Given two microbial communities on a phylogeny (e.g. *disease* vs *healthy*), MicroFlow reads out — **in closed form, with no training** — the per-edge net mass flow `f_e = p_e − q_e` of the tree-Wasserstein (= weighted-UniFrac) optimal-transport problem. This says *which evolutionary lineages move between health and disease, by how much, and in which direction*, with FDR control and cohort-conditional conformal uncertainty.
+[![Python](https://img.shields.io/badge/python-3.11%2B-blue)](#installation)
+[![License: MIT](https://img.shields.io/badge/code-MIT-green)](LICENSE.md)
+[![Atlas: ODbL](https://img.shields.io/badge/atlas-ODbL--1.0-orange)](#the-reference-atlas)
+[![Tests](https://img.shields.io/badge/tests-175%20passing-brightgreen)](#validation)
+[![Status](https://img.shields.io/badge/version-2.0.0-blue)](#validation)
 
-> Prediction is done by classical ML (AutoGluon / RandomForest). **MicroFlow's contribution is the explanation**, not the accuracy: it reproduces field-level cross-study performance while adding a calibrated, training-free, per-lineage readout that other methods do not provide.
-
-Validated on **two independent diseases** (IBD and colorectal cancer) via leave-one-study-out (LOCO): each recovers its *canonical* literature signature from the same untrained engine.
-
----
-
-## Table of contents
-
-- [Key idea in one diagram](#key-idea-in-one-diagram)
-- [Results (IBD + CRC)](#results-ibd--crc)
-- [Method, math & statistics](#method-math--statistics)
-- [Data sources](#data-sources)
-- [Install](#install)
-- [Full pipeline — IBD (step by step)](#full-pipeline--ibd-step-by-step)
-- [Full pipeline — CRC (step by step)](#full-pipeline--crc-step-by-step)
-- [Outputs & how to read the figures](#outputs--how-to-read-the-figures)
-- [Automated LLM report (.env + MCP)](#automated-llm-report-env--mcp)
-- [Repository layout](#repository-layout)
-- [Scope, limitations & citation](#scope-limitations--citation)
+</div>
 
 ---
 
-## Key idea in one diagram
+## Welcome
+
+**MicroFlow** is a command-line tool and Python package for comparing microbiome profiles between
+groups of samples: patients and controls, before and after a treatment, or along a continuous
+exposure. You give it a profile table (MetaPhlAn, curatedMetagenomicData, mOTUs, GMrepo or a plain
+table of taxa) and a sample sheet. It places every taxon on the GTDB genome tree, measures how relative
+abundance *flows* along the branches of that tree from one group to the other, tests every branch and
+every taxon with permutation statistics that respect your study design, and writes a self-contained
+HTML report that explains the result in plain language. No programming is needed, and the whole
+analysis runs on a laptop.
+
+**In one sentence:** MicroFlow turns "hundreds of species with small p-values" into "these lineages
+gained ground, these lost it, this deep in the tree, and this is how much it resembles known
+diseases", with a statistical guarantee attached to each statement.
+
+| You provide | MicroFlow gives you |
+|---|---|
+| A profile table: relative abundances or counts, in any of the [supported formats](#input-formats) | Format detection, plain-language validation, and placement of every taxon on the GTDB r226 tree, with a check of how much abundance could be placed |
+| A sample sheet (CSV, TSV or Excel) with a group column and, ideally, a study or batch column | A design file proposed by the wizard (`design.toml`) that you can accept or edit |
+| One command | `report.html` (tree map of the shift, top clades in words, taxa selected by hierarchical FDR, oral-module scores, depth profile, coherence test, dispersion check, methods and caveats), every table as Parquet, and a reproducibility manifest |
+
+**How it works, in brief.** Each sample is a distribution of mass over the tips of the tree. The
+difference between two groups is the amount of mass that has to cross each branch to turn one into
+the other, which is the tree-Wasserstein distance, better known as weighted UniFrac. MicroFlow
+estimates that branch-by-branch flow within each study, so batches are never mixed, and calibrates
+every test by permutation.
+
+---
+
+## Why MicroFlow?
+
+* **It thinks in lineages, not lists.** A clade that rises as a whole shows up as one strong branch
+  instead of fifty weak species, and the report tells you how deep in the tree the change sits.
+* **Its statistics are built for real cohorts.** Comparisons are made within each study; branch
+  tests are studentised permutation tests that stay calibrated when groups differ in size and spread;
+  false discoveries are controlled over branches (Benjamini–Hochberg) and down the taxonomy
+  (TreeBH); a dedicated test asks whether the shift is phylogenetically coherent or scattered; and a
+  stratified rank test checks every result in *typical* samples, so that a shift hidden in the means
+  by a few extreme samples is not missed.
+* **It warns you about artefacts.** Rare lineages that differ mainly in *presence*, the signature of
+  processing batches and reagent contamination, are flagged as possible technical signals; groups that
+  differ in spread rather than location are flagged too.
+* **It speaks plain language.** The report says "*Fusobacterium* has a higher relative abundance in
+  cases", gives the size of the change, and lists the caveats that matter for your design.
+* **It puts your result in context.** Your shift can be compared with a reference atlas of disease
+  shifts estimated from public metagenomes (colorectal cancer, adenoma, Crohn's disease, ulcerative
+  colitis, Parkinson's disease, type 2 diabetes, *C. difficile* infection, HIV), with a calibrated
+  p-value for every similarity.
+* **It was tested blind.** Before release it was run, as a naive user would run it, on 22 coded public
+  datasets whose labels were hidden or permuted, in three rounds; none of the 11 permuted datasets
+  produced a signal, and a pre-registered prediction replicated on held-out studies
+  ([Validation](#validation)).
+
+---
+
+## Quick start
+
+```bash
+# 1. install (Python >= 3.11); the PyPI name is microflow-bio, the command is microflow
+pip install microflow-bio
+
+# 2. download the public reference once (GTDB r226 trees and species clusters, MetaPhlAn SGB tables,
+#    GTDB genome metadata for NCBI-named inputs; about 300 MB in total)
+microflow setup
+
+# 3. run the bundled example (simulated data with a known answer; a few seconds)
+microflow analyze examples/toy/profiles_metaphlan4_merged.tsv \
+    --metadata examples/toy/samples.csv --design examples/toy/design.toml --out runs/toy
+```
+
+Open `runs/toy/report.html` in any browser. The example and what you should see are described in
+[`examples/README.md`](examples/README.md).
+
+Then, with your own files:
+
+```bash
+microflow inspect   my_profiles.tsv                                         # what is this file?
+microflow wizard    my_profiles.tsv --metadata my_samples.csv --out design.toml   # propose a design
+microflow analyze   my_profiles.tsv --metadata my_samples.csv --design design.toml --out runs/first
+```
+
+Every command explains problems in plain words and suggests a fix; add `--debug` for a full
+traceback.
+
+---
+
+## Installation
+
+MicroFlow is a pure-Python package (NumPy, SciPy, pandas, PyArrow, DuckDB, Pydantic, Typer,
+Matplotlib, Plotly). It runs on a laptop CPU under Windows, macOS or Linux; no GPU and no R are needed.
+
+```bash
+# recommended: an isolated environment with uv
+uv venv && source .venv/bin/activate          # Windows: .venv\Scripts\activate
+uv pip install microflow-bio
+
+# optional extras
+uv pip install "microflow-bio[mcp]"      # MCP server for LLM clients
+uv pip install "microflow-bio[llm]"      # optional LLM explanations (needs ANTHROPIC_API_KEY)
+uv pip install "microflow-bio[excel]"    # read .xlsx sample sheets
+
+# the latest development version
+uv pip install "microflow-bio @ git+https://github.com/dhkwnr97/MicroFlow.git@version2"
+
+# from a clone, for development
+git clone -b version2 https://github.com/dhkwnr97/MicroFlow.git && cd MicroFlow
+uv pip install -e ".[dev,mcp]" && pytest -q -m "not data"
+```
+
+### Reference data
+
+`microflow setup` downloads, once, the public files MicroFlow needs into `./microflow_data` (or the
+folder named by `$MICROFLOW_DATA`). It never overwrites existing files and records what it fetched in
+`DOWNLOADS.json`.
+
+| File | Source | Used for |
+|---|---|---|
+| `bac120_r226.tree`, `ar53_r226.tree` | [GTDB release 226](https://data.gtdb.ecogenomic.org/releases/release226/226.0/) | the reference tree (bacteria and archaea joined at a common root) |
+| `sp_clusters_r226.tsv` | GTDB release 226 (`auxillary_files/`) | species representatives and lineages |
+| `mpa_vJan26_CHOCOPhlAnSGB_202611_SGB2GTDB_r226.tsv` and the vJun23 → r207 table | [MetaPhlAn](https://github.com/biobakery/MetaPhlAn) | placing MetaPhlAn 4 SGBs |
+| `bac120_metadata_r226.tsv.gz` (236 MB; skip with `--no-ncbi` if you only use MetaPhlAn 4 or GTDB lineages) | GTDB release 226 | the NCBI → GTDB crosswalk for NCBI-named inputs (MetaPhlAn 2/3, mOTUs, GMrepo) |
+
+Without internet access, download the same files by hand into
+`microflow_data/raw/gtdb/release226/` and `microflow_data/raw/MetaPhlAn-master/metaphlan/utils/`.
+
+---
+
+## Getting data to try
+
+| Dataset | How to get it | What to expect |
+|---|---|---|
+| **The bundled toy example** | `examples/toy/` | a known, simulated answer ([details](examples/README.md)) |
+| **curatedMetagenomicData 3** (Bioconductor), e.g. colorectal cancer | see the R snippet below | periodontal genera (*Fusobacterium*, *Parvimonas*, *Peptostreptococcus*, *Porphyromonas*, *Gemella*) higher in cancer |
+| **Metalog** (curated metadata and MetaPhlAn 4 profiles of public human metagenomes) | [metalog.embl.de](https://metalog.embl.de) → *Download* (human metadata, `metaphlan4` profiles) | the source of the MicroFlow atlas |
+| **HMP2 / IBDMDB** | [ibdmdb.org](https://ibdmdb.org) → metagenomes, merged taxonomic profiles and `hmp2_metadata.csv` | IBD vs non-IBD; use one sample per participant and the site as stratum |
+| **Your own MetaPhlAn 4 run** | `metaphlan sample.fq --input_type fastq -o sample_profile.txt` for each sample | point MicroFlow at the folder of profiles |
+
+```r
+# curatedMetagenomicData 3: colorectal cancer vs control, stool, all studies
+library(curatedMetagenomicData); library(dplyr)
+se <- sampleMetadata |>
+  filter(study_condition %in% c("CRC", "control"), body_site == "stool") |>
+  returnSamples("relative_abundance", rownames = "short")
+write.table(as.data.frame(SummarizedExperiment::assay(se)), "crc_profiles.tsv",
+            sep = "\t", quote = FALSE, col.names = NA)
+md <- as.data.frame(SummarizedExperiment::colData(se)); md$sample_id <- rownames(md)
+write.csv(md, "crc_samples.csv", row.names = FALSE)
+```
+
+```bash
+microflow wizard  crc_profiles.tsv --metadata crc_samples.csv --out crc_design.toml   # choose study_condition, stratum study_name
+microflow analyze crc_profiles.tsv --metadata crc_samples.csv --design crc_design.toml --out runs/crc
+```
+
+---
+
+## Input formats
+
+| Format | Detected from | Notes |
+|---|---|---|
+| MetaPhlAn 4.0–4.3 (single files, a folder of files, or merged tables) | `#mpa_v...` header, `\|t__SGB...` rows | SGB rows are used; eukaryotic bins (EGB, MetaPhlAn 4.3) and viruses are set aside and reported |
+| MetaPhlAn 2/3 and curatedMetagenomicData | `k__...\|s__...` rows or `species:` names | NCBI names placed through the genome crosswalk |
+| mOTUs 3 | `[ref_mOTU_v3_...]` rows | species names → GTDB |
+| GMrepo | `ncbi_taxon_id`, `relative_abundance` columns | species-level rows |
+| Generic wide or long tables (TSV, CSV, XLSX) | orientation decided by matching sample names with the sample sheet | feature names may be GTDB lineages (`d__...;s__...`, any GTDB release from r207), MetaPhlAn strings or plain species names; genus-level amplicon tables work too |
+| MicroFlow bundle | folder with `abundance.parquet` and `manifest.json` | `microflow bundle` writes one; lossless and fast |
+
+Counts are converted to proportions, percentages are detected and rescaled, and unclassified mass is
+recorded and excluded. Each sample is renormalised to the mass that could be placed on the tree; the
+report states how much that was, and samples with less than half of their mass placed are left out.
+A taxon known only to genus (or family) is placed on the genus's common ancestor and analysed at that
+resolution.
+
+### The design file
+
+```toml
+# design.toml (written by `microflow wizard`; edit freely)
+permutations = 9999
+
+[[contrasts]]
+name = "CRC vs control"
+variable = "disease"            # column in the sample sheet
+kind = "binary"                 # binary | continuous | ordinal | paired
+case_values = ["CRC"]
+control_values = ["control"]
+stratum = "study"               # comparisons are made within each study, then pooled
+covariates = ["age", "BMI"]     # optional; adjusted within each study
+```
+
+Several `[[contrasts]]` blocks can be analysed in one run; MicroFlow then also reports what the
+contrasts share.
+
+---
+
+## How MicroFlow works
+
+```mermaid
+flowchart LR
+  A[Profile table and sample sheet] --> B[Detect format, read, validate]
+  B --> C[Place taxa on GTDB r226]
+  C --> D[Prune the tree to the observed taxa]
+  D --> E[Transport regression: a flow on every branch]
+  E --> F[Studentised within-study permutation tests]
+  F --> G[FDR on branches, TreeBH on taxa]
+  E --> H[Architecture: coherence, depth, oral modules]
+  E --> I[Atlas comparison: calibrated projection]
+  G --> R[HTML report, tables, manifest]
+  H --> R
+  I --> R
+  R --> L[Optional: MCP server or LLM explanation, numbers only from run files]
+```
+
+### The mathematics, step by step
+
+**1. Profiles as mass on a tree.** Each sample $s$ is a vector of relative abundances
+$x_s\in\Delta^{n-1}$ on the $n$ tips of the pruned GTDB tree. For every branch $e$, with length
+$b_e$, the *edge mass* $m_{se}=(Ax_s)_e$ is the total abundance below that branch ($A$ is the
+branch-by-tip incidence matrix).
+
+**2. Distance as transport.** The cost of turning profile $x$ into profile $y$ by moving mass along
+the tree is the tree-Wasserstein distance
+
+$$
+W_1(x,y)=\sum_e b_e\,\bigl\lvert\bigl(A(x-y)\bigr)_e\bigr\rvert ,
+$$
+
+which equals unnormalised weighted UniFrac (Evans & Matsen 2012). The vector $f=A(x-y)$, the net mass
+that crosses each branch, is unique (even though many transport plans achieve the cost) and is what
+MicroFlow reports.
+
+**3. Transport regression.** For a contrast with predictor $z$ (1 for cases and 0 for controls, or a
+continuous value), study strata $k$ and optional covariates $c_s$, every branch follows
+
+$$
+m_{se}=\alpha_{ke}+\beta_e z_s+\gamma_{ke}^{\top}c_s+\varepsilon_{se}.
+$$
+
+Residualising $z$ on the intercept and covariates within each study gives $\tilde z$ and the pooled
+estimate
+
+$$
+\hat\beta=A\,\hat\beta^{\mathrm{tip}},\qquad
+\hat\beta^{\mathrm{tip}}=\frac{\sum_k X_k^{\top}\tilde z_k}{\sum_k \tilde z_k^{\top}\tilde z_k},
+$$
+
+an exact, mass-conserving flow. Without covariates it is the Cochran–Mantel–Haenszel-weighted mean of
+the per-study case-minus-control differences, with weights $n_{1k}n_{0k}/n_k$, so studies are never
+mixed.
+
+**4. Calibrated tests.** Each branch statistic is studentised with a heteroscedasticity-consistent
+(HC3) standard error, $t_e=\hat\beta_e/\widehat{\mathrm{SE}}_e$. Its null distribution comes from
+permuting residuals within each study (Freedman–Lane), $B=9{,}999$ times, with a generalised Pareto
+tail fitted beyond the permutation range when needed. Studentising keeps the test valid for mean
+differences when groups differ in size and spread. Branches carried by fewer than 5 % of the samples
+are estimated but not tested; this filter ignores the labels, so the tests stay exact.
+
+**5. Typical samples.** Because a difference of means can be hidden or created by a few samples with
+very large amounts, every tested branch and module is also tested with the van Elteren stratified
+rank-sum statistic $T=\sum_k \frac{1}{n_k+1}\sum_{i\in k} z_i(R_{ik}-\bar R_k)$ on within-study ranks
+$R_{ik}$, with the same within-study permutations. The report lists the lineages on which the two
+tests disagree, and the overall verdict uses both omnibus tests: $p=\min\{1,2\min(p_{\mathrm{mean}},p_{\mathrm{rank}})\}$.
+
+**6. Many branches, many taxa.** Branch p-values are controlled with Benjamini–Hochberg (BH), with
+Benjamini–Yekutieli as a dependence-robust check. Taxa are tested hierarchically from phylum to
+species with TreeBH (Bogomolov et al. 2021): a taxon's p-value is the Simes combination of the branch
+p-values inside it, and the children of a taxon are examined only if the taxon itself was selected.
+
+**7. Is the shift phylogenetically coherent?** The *coherence*
+
+$$
+h=\frac{\sum_{e\ \mathrm{internal}} b_e\lvert f_e\rvert}{\sum_e b_e\lvert f_e\rvert}
+$$
+
+is high when related taxa move together. Because related taxa also co-vary by chance, MicroFlow
+compares the observed coherence, relative to an abundance-matched rearrangement of the tip effects,
+with the same quantity recomputed on label-permuted data, which makes the test exact under the null.
+
+**8. Several diseases at once.** The shared component of several flows is their
+Kantorovich–Rubinstein median
+
+$$
+g=\arg\min_{g}\sum_d w_d\,\lVert f^{(d)}-g\rVert_{\mathrm{KR}},\qquad \lVert f\rVert_{\mathrm{KR}}=\sum_e b_e\lvert f_e\rvert ,
+$$
+
+a linear programme over valid flows, with a sign-concordant core that splits each flow exactly into
+shared and specific parts. A branch shared by at least $u$ of the contrasts is tested by partial
+conjunction (Benjamini & Heller 2008), which is valid under any dependence between contrasts.
+
+**9. Comparing with the atlas.** Your flow $f_u$ and an atlas flow $f_d$ are placed on a common tree.
+The share of your shift that points in the atlas direction is
+
+$$
+S=1-\frac{\min_{\lambda\ge0}\lVert f_u-\lambda f_d\rVert_{\mathrm{KR}}}{\lVert f_u\rVert_{\mathrm{KR}}}\in[0,1],
+$$
+
+and it is calibrated by recomputing $S$ after permuting your own labels within studies.
+
+Every formula, null hypothesis and guarantee is written out in
+[`docs/v2/METHODS.md`](docs/v2/METHODS.md), and the final logic review is in
+[`docs/v2/FINAL_REVIEW.md`](docs/v2/FINAL_REVIEW.md).
+
+### Statistics at a glance
+
+| Question | Test | Null hypothesis | Guarantee |
+|---|---|---|---|
+| Is anything different between the groups? | two co-primary omnibus tests, the KR norm of the flow and the rank statistic $\sum_e b_e\lvert Z_e\rvert$, combined by Bonferroni ($2\min p$) | profiles exchangeable within studies | exact without covariates; approximately exact with continuous covariates (Huh–Jhun rotation; rank test then omitted) |
+| Which branches changed? | studentised permutation $t$ per branch, then BH | no mean change of the branch mass | valid for mean change under unequal dispersion (asymptotically); exact under exchangeability |
+| Which taxa changed? | TreeBH with Simes node p-values; flat BY alongside | no mean change anywhere inside the taxon | selective FDR under positive dependence (PRDS); BY under any dependence |
+| Did the oral-type modules move? | studentised permutation $t$ of the module mass | no mean change of the module's relative mass | as for branches |
+| Is the change seen in typical samples? | van Elteren stratified rank test per branch and module, then BH | labels exchangeable within strata | exact (binary contrasts without covariates) |
+| Is the shift clade-coherent? | design-calibrated coherence ratio | labels exchangeable within studies | exact |
+| Is a branch shared by several contrasts? | Bonferroni partial conjunction, directional | fewer than $u$ contrasts move the branch | valid under arbitrary dependence |
+| Does my shift look like disease *d*? | explained share $S$, label permutation, then BH | my labels unrelated to my profiles | exact, conditional on the atlas |
+
+### Reading a result
 
 ```mermaid
 flowchart TD
-    subgraph RAW["Raw data (immutable: data/raw/**)"]
-        GTDB["GTDB r232 reference tree"]
-        CMD["curatedMetagenomicData (shotgun species)"]
-        FRAN["Franzosa 2019 (borenstein curated)"]
-        GMR["GMrepo (16S bridge, optional)"]
-    end
-    subgraph PREP["Preprocessing to processed/"]
-        TREE["prepare_gtdb_tree.py : species-labeled newick + species_to_leaf"]
-        ETL["prepare_*.py : long abundance + metadata, NCBI to GTDB name harmonization"]
-        ASM["assemble_multistudy_loco.py : wide table, tree-placed + prevalence filter, parquet"]
-    end
-    subgraph ENGINE["Closed-form engine + statistics"]
-        DEB["per-fold DEBIAS-M (leakage-safe)"]
-        TW["tree-Wasserstein W1 + per-edge flow f_e"]
-        FDR["within-cohort permutation + BH-FDR"]
-        PHILR["PhILR balances (features)"]
-    end
-    subgraph EVAL["Evaluation + outputs"]
-        LOCO["LOCO AUROC / AUPRC (AutoGluon vs RandomForest)"]
-        CONF["cohort-conditional conformal (coverage, abstention)"]
-        FIG["fig3 / fig4 / fig5 / fig6 + transport_flow.parquet"]
-        REP["LLM report via .env key + MCP tools"]
-    end
-    GTDB --> TREE
-    CMD --> ETL
-    FRAN --> ETL
-    GMR --> ETL
-    TREE --> ASM
-    ETL --> ASM
-    ASM --> DEB --> TW --> FDR --> PHILR
-    PHILR --> LOCO
-    PHILR --> CONF
-    TW --> FIG
-    FDR --> FIG
-    LOCO --> REP
-    FIG --> REP
+  A{Omnibus test significant?} -- no --> B[No evidence of a difference. Stop here; atlas similarity is not interpretable]
+  A -- yes --> C{Dispersion warning?}
+  C -- yes --> D[Groups differ in spread. Read branch-level mean tests with caution]
+  C -- no --> E[Top clades and TreeBH taxa: which lineages moved, and in which direction]
+  D --> E
+  E --> T{Flagged as possible technical signal?}
+  T -- yes --> U[Check how samples were collected, extracted and sequenced before interpreting]
+  T -- no --> K[Rank check: does the typical sample move the same way as the mean?]
+  U --> K
+  K --> F[Depth profile: is the change deep, at phylum level, or shallow, at species level?]
+  F --> G{Coherence above the design null?}
+  G -- yes --> H[Whole clades move together: look for a shared trait or niche]
+  G -- no --> I[Scattered change: species- or strain-specific biology]
+  H --> J[Atlas: which known disease shifts point the same way?]
+  I --> J
 ```
 
 ---
 
-## Results (IBD + CRC)
+## What the results mean biologically
 
-Leakage-clean **leave-one-study-out (LOCO)**: every fold refits DEBIAS-M and the classifier on `D \ {held-out study}` only, then tests on the held-out study. Numbers below are held-out **test** metrics (not in-distribution validation).
-
-| Disease | Studies | Samples | macro AUROC (AG / RF) | macro AUPRC (AG / RF) | AG vs RF |
-|---|---:|---:|---|---|---|
-| IBD | 6 | 14,406 | **0.789** / 0.702 | 0.729 / 0.625 | AG wins every fold |
-| CRC | 7 | ~1,150 | **0.793** / 0.795 | 0.814 / 0.817 | tied (strong signal) |
-
-CRC per-fold AUROC (AutoGluon): Feng2015 0.849, Wirbel2018 0.864, Yu2015 0.832, Zeller2014 0.818, Vogtmann2016 0.768, Thomas2018a 0.724, Yachida2019 0.695. IBD per-fold AUROC spans ~0.70–0.91.
-
-**Literature anchors** (cross-study): IBD external AUROC ≈ 0.77; CRC LODO AUROC ≈ 0.80–0.85 — MicroFlow sits in-distribution with the field. AUROC is the headline for CRC (balanced case/control); AUPRC is judged against per-fold base rate, not 0.5.
-
-**Biology recovered untrained (FDR `q < 0.05`):**
-
-| Disease | up in disease | up in control |
-|---|---|---|
-| IBD | Bacteroidaceae; *R. gnavus*; Enterobacteriaceae | Actinomycetota / Actinobacteria; SCFA (butyrate) producers |
-| CRC | *Fusobacterium nucleatum*, *Parvimonas micra*, *Peptostreptococcus stomatis/anaerobius*, *Gemella morbillorum*, *Porphyromonas* spp. (oral-to-gut pathobionts) | *Roseburia*, *Anaerostipes* (butyrate) |
-
-The CRC hits *Parvimonas micra* + *Peptostreptococcus stomatis* + *Fusobacterium nucleatum* are exactly the canonical CRC diagnostic panel. The same engine, swapped to a different disease and different studies, returns each disease's textbook signature — strong evidence the readout reflects real biology, not study artifacts.
-
-> PERMANOVA on the tree-Wasserstein distance gives a small-but-significant disease effect (IBD `R² = 0.0136`, CRC `R² = 0.0119`, both `p = 0.001`). The honest small effect size is itself evidence the signal is not inflated.
-
----
-
-## Method, math & statistics
-
-**Ground metric.** On a rooted phylogeny with edge (branch) lengths `b_e`, let `Γ(e)` be the leaves below edge `e`. For a relative-abundance vector the cumulative mass below `e` is (Eq. 1):
-
-```math
-p_e = \sum_{j \in \Gamma(e)} p_j
-```
-
-Evans & Matsen (2012) show that **weighted UniFrac equals the tree-Wasserstein-1 distance** (Eq. 2):
-
-```math
-W_1^{T}(P,Q) = \sum_{e} b_e \left| p_e - q_e \right|
-```
-
-**The contribution: the per-edge transport flow.** The full optimal coupling on a tree is non-unique, but the *net signed flow across each edge* is uniquely determined by mass conservation (Eq. 3):
-
-```math
-f_e = p_e - q_e
-```
-
-with `f_e > 0` meaning the lineage below `e` is enriched in the source (e.g. disease) and `f_e < 0` depleted. Compositional closure makes the root-children flows sum to zero (so "every clade increased" is impossible) (Eq. 4):
-
-```math
-\sum_{e \in \text{root-children}} f_e = 0
-```
-
-Each edge's contribution to the distance is `w_e`, and these contributions decompose the whole distance exactly (Eq. 5):
-
-```math
-w_e = b_e \left| f_e \right|, \qquad \sum_e w_e = W_1^{T}(P,Q)
-```
-
-**Biomarker effect size.** For case set `C` and control set `H`, the observed per-edge effect is the difference of mean edge masses (Eq. 6):
-
-```math
-\hat{f}_e = \frac{1}{|C|}\sum_{i \in C} p_e^{(i)} - \frac{1}{|H|}\sum_{i \in H} q_e^{(i)}
-```
-
-**Significance (cohort-aware).** Labels are permuted **within each cohort** (the analogue of stratified PERMANOVA on UniFrac), preserving per-cohort prevalence. With `B` permutations and `+1` smoothing (Eq. 7):
-
-```math
-\hat{p}_e = \frac{1 + \sum_{b=1}^{B} \mathbf{1}\left[ \left| f_e^{(b)} \right| \ge \left| \hat{f}_e \right| \right]}{B + 1}
-```
-
-Multiplicity is controlled across edges by Benjamini–Hochberg (Eq. 8):
-
-```math
-q_{(k)} = \min_{m \ge k} \frac{m}{\text{rank}(m)} \, p_{(m)}
-```
-
-**Features.** PhILR balances are the single feature coordinate — isometric log-ratio (ilr) on the tree, so each coordinate `y_ℓ` is a normalized log-contrast between the two child clades of internal node `ℓ` (Eq. 9):
-
-```math
-y_{\ell} = \sqrt{\frac{n_{\ell}^{+} \, n_{\ell}^{-}}{n_{\ell}^{+} + n_{\ell}^{-}}} \; \ln \frac{g(\text{clade}_{\ell}^{+})}{g(\text{clade}_{\ell}^{-})}
-```
-
-where `g(·)` is the geometric mean and `n^{±}` the tip counts of each child clade. (CLR is an ablation control only.)
-
-**Cross-study leakage safeguard (DEBIAS-M).** Multiplicative per-cohort bias factors are fit on **training cohorts only**, frozen, then applied transductively to the held-out cohort — its labels never enter the fit. Cohort identity is never a model feature (it would leak disease prevalence).
-
-**Evaluation estimand.** The reported number is the expected generalization to an unseen study (Eq. 10):
-
-```math
-\mathbb{E}_{c}\left[ \mathrm{AUROC}(f_{D \setminus c}, \, c) \right], \qquad \mathbb{E}_{c}\left[ \mathrm{AUPRC}(f_{D \setminus c}, \, c) \right]
-```
-
-estimated by averaging over held-out studies `c`. For AUPRC the per-fold random baseline is the prevalence (base rate), so AUPRC is read as lift over base rate, not vs 0.5.
-
-**Community-level effect size (PERMANOVA).** From the pseudo-`F` on the tree-Wasserstein distance with `g` groups and `N` samples (Eq. 11):
-
-```math
-R^{2} = \frac{(g-1) \, F}{(g-1) \, F + (N-g)}
-```
-
-**Conformal calibration.** Cohort-conditional (Mondrian) split conformal targets marginal coverage `1 − α`; reported with per-cohort empirical coverage and the abstention (non-singleton prediction set) curve.
-
-**How many lineages matter (edge-rank cutoff).** Ranking edges by `w_e` and normalizing the cumulative-contribution curve `S(k)` to `[0,1]`, the Kneedle knee is the rank that maximizes the distance above the diagonal chord (Eq. 12):
-
-```math
-k^{*} = \arg\max_{k} \left( S(k) - \frac{k-1}{n-1} \right)
-```
-
-reported alongside the discrete second-difference (max-curvature) point and the 50/80/90/95% cumulative-`W_1` ranks (`scripts/edge_rank_cutoff.py`).
+* **A flow is a change in relative mass along a lineage.** A positive flow on the branch leading to a
+  genus means that, within studies, cases carry a larger share of the community in that genus than
+  controls. Because profiles are compositional, a gain somewhere is always a loss elsewhere:
+  MicroFlow reports *redistribution*, never absolute growth, and never causation. The bundled example
+  shows this directly: a six-fold rise of five genera lowers the share of almost every other genus.
+* **Deep branches describe broad ecological shifts; shallow branches describe specific organisms.**
+  The depth profile shows where the transport is carried: at phylum or class level (for example a
+  Bacillota-to-Bacteroidota rebalancing), at family level (the loss of butyrate-producing
+  Lachnospiraceae and Ruminococcaceae), or at species level (single pathobionts).
+* **Two kinds of oral signal.** MicroFlow ships two pre-specified oral modules. The *upper-GI* module
+  (*Streptococcus*, *Veillonella*, *Actinomyces*, *Rothia*, *Haemophilus*) holds taxa that reach the
+  colon more easily when the gastric barrier is weakened, as after gastrectomy
+  ([Erawijantari et al. 2020](https://doi.org/10.1136/gutjnl-2019-319188)); the *periodontal* module
+  (*Fusobacterium*, *Parvimonas*, *Peptostreptococcus*, *Porphyromonas*, *Gemella*) is the classical
+  colorectal-cancer signature. In the discovery half of the atlas the periodontal module rose in
+  colorectal cancer ($t=3.95$) and Crohn's disease ($t=3.08$), not in Parkinson's disease, whereas the
+  upper-GI module rose in Crohn's disease, ulcerative colitis, *C. difficile* infection and HIV
+  ($t=2.9$ to $4.1$) but not significantly in colorectal cancer ($t=1.56$, $p=0.11$). A single "oral
+  score" would merge two signals that behave differently. (Exploratory; the confirmatory test uses the
+  held-out studies.)
+* **Means and typical samples can disagree, and both matter.** In a public gastrectomy cohort,
+  *Streptococcus* was higher in most patients (median 1.07 % against 0.30 % in controls), yet the group
+  means hardly differed (2.55 % against 1.98 %), because a few controls carried very large amounts. The
+  flow measures how much mass moved on average; the rank check says whether the typical patient
+  differs. MicroFlow reports both and lists where they disagree.
+* **Coherent versus scattered shifts.** A coherent shift, with whole clades moving together, suggests
+  a shared trait or niche such as oxygen tolerance, bile-acid metabolism or mucosal association. A
+  scattered shift, with unrelated species moving, points to species- or strain-specific biology.
+  MicroFlow tests which one you have against the noise that your own design would produce.
+* **Location versus spread.** A disturbance can make communities more variable instead of moving them
+  in one direction, the "Anna Karenina principle" of
+  [Zaneveld et al. 2017](https://doi.org/10.1038/nmicrobiol.2017.121). The dispersion ratio separates
+  the two; a shift in location with unchanged spread is the cleaner finding.
+* **Shared versus disease-specific.** Many reported disease markers are a generic response of the gut
+  to disturbance ([Duvallet et al. 2017](https://doi.org/10.1038/s41467-017-01973-8)). The atlas comparison and the consensus decomposition separate
+  the part of your shift that looks like "any disturbed gut" from the part that is specific.
 
 ---
 
-## Data sources
+## The reference atlas
 
-| Source | Use | Link |
-|---|---|---|
-| GTDB r232 (`bac120`) | reference phylogeny (199,923 tips) | https://gtdb.ecogenomic.org |
-| curatedMetagenomicData (Bioconductor) | shotgun species profiles (IBD + CRC cohorts) | https://waldronlab.io/curatedMetagenomicData/ |
-| Franzosa et al. 2019 (borenstein-lab curated) | IBD shotgun (not in cMD v3+) | https://github.com/borenstein-lab/microbiome-metabolome-curated-data |
-| GMrepo | 16S abundance bridge (engineering / smoke) | https://gmrepo.humangut.info |
+The atlas holds, for each disease, the within-study flow estimated from public Metalog metagenomes:
+faecal samples from adults, one sample per subject, studies with at least 5 cases and 5 controls,
+MetaPhlAn 4 SGB profiles placed on GTDB r226 (median placed mass 100 %). It covers colorectal cancer,
+adenoma, Crohn's disease, ulcerative colitis, Parkinson's disease, type 2 diabetes, *C. difficile*
+infection and HIV, and is built from the *discovery* half of the studies; the other half is reserved
+for the pre-registered confirmatory analysis ([`docs/v2/prereg/`](docs/v2/prereg/)).
 
-Method references: Evans & Matsen 2012 (weighted UniFrac = Wasserstein); Silverman et al. 2017 (PhILR); DEBIAS-M (Austin et al. 2025); Tibshirani et al. 2019 (weighted conformal); Satopää et al. 2011 (Kneedle); Wirbel et al. 2019 & Thomas et al. 2019 (CRC meta-analyses).
-
-> `data/raw/**` is immutable provenance (SHA-256 recorded). Transforms only ever write to `data/processed/<step>/`. `manifest/*.toml` are content-hashed; never hand-edited.
-
----
-
-## Install
+Download it once (about 4 MB; the file is checked against its SHA-256 before it is unpacked) and
+compare any run with it:
 
 ```bash
-# Python core (CPU; the closed-form engine needs no deep-learning stack)
-uv sync                       # installs everything in [project.dependencies], incl. AutoGluon + MCP
-
-# (only for the optional OT-CFM generator, NOT needed for any result here)
-# uv sync --extra generative
-
-# R side, only for pulling curatedMetagenomicData (cMD):
-#   conda create -n Microflow_env -c bioconda -c conda-forge bioconductor-curatedmetagenomicdata r-dplyr
-conda activate Microflow_env
-
-uv run microflow --version    # sanity check
+microflow setup --atlas                                   # -> microflow_data/atlas/atlas_discovery_v2.0
+microflow atlas compare runs/first --atlas microflow_data/atlas/atlas_discovery_v2.0 \
+    --profiles my_profiles.tsv --metadata my_samples.csv --design design.toml   # calibrated p-values
 ```
 
-Requirements: Python ≥ 3.11, `uv`, ~16–32 GB RAM (the n×n map matrix is the heaviest object; the engine itself is light). GPU not required.
+The comparison lists how many studies each atlas entry rests on and warns when it is fewer than four
+(currently Crohn's disease, ulcerative colitis, type 2 diabetes, adenoma and HIV), and it refuses to
+interpret a similarity when your own data show no overall difference. To rebuild the atlas yourself
+from the public Metalog downloads (which files: [`docs/v2/INPUT_SPEC_v2.md`](docs/v2/INPUT_SPEC_v2.md),
+rule R-8), run `scripts/data/02_ingest_metalog.py` and then `scripts/analysis/30_atlas.py --half discovery`.
 
-### First run — sanity check on toy data (no downloads)
-
-The repo ships a tiny toy dataset so you can confirm the install before pulling any real data:
-
-```bash
-uv run microflow --version
-# schema-check the shipped toy inputs (10 OTUs, wide layout) — pure validator, no tree/model needed
-uv run microflow validate -a examples/data/toy_abundance.csv -m examples/data/toy_metadata.csv
-```
-
-A green `validation OK` means the install and the I/O layer are wired correctly; now fetch the real data.
-
-### Getting the data (first-time users)
-
-On disk the data root is **`microflow_data/`** (the diagram and notes above write it as `data/` for brevity). Nothing under it is version-controlled — you regenerate or download it:
-
-| Source | Download into | How |
-|---|---|---|
-| GTDB r232 tree | `microflow_data/processed/gtdb_tree/` | `uv run python scripts/prepare_gtdb_tree.py --release latest --domain bac120` → builds `gtdb_bac120_species.nwk` + `species_to_leaf.parquet` (~19 MB; the one artifact worth attaching to the GitHub Release) |
-| curatedMetagenomicData (IBD / CRC) | `microflow_data/raw/cmd/`, `…/cmd_crc/` | `Rscript scripts/cmd_pull_ibd.R` / `scripts/cmd_pull_crc.R` (needs the `Microflow_env` conda R env) |
-| Franzosa 2019 (IBD) | `microflow_data/raw/franzosa/` | download `species.counts.tsv` + `metadata.tsv` from the borenstein-lab repo (see the Data sources table), then run `scripts/prepare_franzosa.py` |
-| GMrepo 16S bridge (optional) | `microflow_data/raw/16s/gmrepo/` | GMrepo species-abundance export, then `scripts/prepare_gmrepo_gtdb_species.py` |
-
-Then follow the per-disease pipelines below.
+Atlas files inherit the ODbL-1.0 licence of Metalog; the code is MIT.
 
 ---
 
-## Full pipeline — IBD (step by step)
+## Validation
 
-```bash
-# ===========================================================================
-# IBD: GMrepo + curatedMetagenomicData + Franzosa 2019  ->  cross-study LOCO
-# All commands run from the repo root. The GTDB tree is shared by both diseases.
-# ===========================================================================
-conda activate Microflow_env          # R env for the cMD pull; uv handles Python
-
-# --- 0) Build the species-labeled GTDB tree (ONCE, shared by IBD & CRC) ------
-# Long-running (download + relabel, minutes). This repo already ships the output
-# under microflow_data/processed/gtdb_tree/ ; rerun only to refresh the release.
-uv run python scripts/prepare_gtdb_tree.py --release latest --domain bac120
-
-# --- 1) Per-cohort raw -> processed (long abundance + metadata) --------------
-# 1a) curatedMetagenomicData IBD studies (R): writes microflow_data/raw/cmd/
-Rscript scripts/cmd_pull_ibd.R
-uv run python scripts/prepare_cmd_ibd.py --data-root microflow_data --out cmd_ibd_v1
-
-# 1b) Franzosa 2019 (download species.counts.tsv + metadata.tsv from the
-#     borenstein-lab repo into microflow_data/raw/franzosa/ first), then:
-uv run python scripts/prepare_franzosa.py --data-root microflow_data
-
-# 1c) GMrepo 16S bridge (needs the raw GMrepo species table in data/raw/16s/gmrepo/)
-uv run python scripts/prepare_gmrepo_gtdb_species.py     # -> processed/gmrepo_gtdb_species_v1
-
-# --- 2) Assemble the multi-STUDY wide table (LOCO key = Cohort = study) -------
-# Applies tree-placed + label-blind prevalence>=1% filter, writes compact parquet
-# (this is the memory-safe step that avoids the 56k-feature dense matrix).
-uv run python scripts/assemble_multistudy_loco.py --data-root microflow_data \
-  --cohorts gmrepo_gtdb_species_v1,cmd_ibd_v1,franzosa_ibd_v1 \
-  --out ibd_shotgun_multistudy_v1 --group-column Disease
-
-# --- 3) Leakage-clean LOCO (per-fold DEBIAS-M; reports AUPRC + AUROC) ---------
-uv run python scripts/run_loco_rigorous.py --data-root microflow_data \
-  --cohort ibd_shotgun_multistudy_v1 \
-  --tree microflow_data/processed/gtdb_tree/gtdb_bac120_species.nwk \
-  --tree-identity "GTDB r232" \
-  --group-column Disease --positive-label ibd --cohort-column Cohort \
-  --min-per-class 10 --time-limit 600
-
-# --- 4) Pilot: transport-flow biomarkers + PCoA/PERMANOVA + conformal ---------
-# Emits transport_flow.parquet (readable clade names), fig3/4/5/6, permanova.json.
-uv run python scripts/run_ibd_pilot.py --data-root microflow_data \
-  --cohort ibd_shotgun_multistudy_v1 \
-  --tree microflow_data/processed/gtdb_tree/gtdb_bac120_species.nwk \
-  --tree-identity "GTDB r232" --held-out gmrepo_mgx \
-  --group-column Disease --positive-label ibd \
-  --cohort-column Cohort --population-column country --max-map-samples 2000
-
-# --- 5) How many lineages matter (Kneedle knee on the W1 decomposition) -------
-uv run python scripts/edge_rank_cutoff.py \
-  --flow runs/ibd_shotgun_multistudy_v1_pilot/transport_flow.parquet --q-max 0.05
-
-# --- 6) Automated LLM report (reads outputs READ-ONLY; see .env + MCP below) --
-uv run python scripts/microflow_report.py \
-  --run-dir runs/ibd_shotgun_multistudy_v1_pilot \
-  --positive-label ibd --negative-label control \
-  --cohort-summary "GMrepo + cMD + Franzosa IBD shotgun studies; leave-one-study-out."
-```
-
----
-
-## Full pipeline — CRC (step by step)
-
-```bash
-# ===========================================================================
-# CRC: 7 curatedMetagenomicData shotgun studies  ->  cross-study LOCO.
-# Reuses the IBD pipeline verbatim; only the data pull + label differ.
-# (Assumes step 0, the GTDB tree, is already built from the IBD path.)
-# ===========================================================================
-conda activate Microflow_env
-
-# --- 1) Pull CRC studies from cMD (R) -> microflow_data/raw/cmd_crc/ ----------
-Rscript scripts/cmd_pull_crc.R
-
-# --- 2) ETL (reuse the IBD ETL; just point at the CRC files) -----------------
-uv run python scripts/prepare_cmd_ibd.py --data-root microflow_data \
-  --cmd-dir microflow_data/raw/cmd_crc \
-  --counts-file cmd_crc_counts_species.tsv --meta-file cmd_crc_metadata.csv \
-  --out cmd_crc_v1 --group-column Disease --positive-label crc
-
-# --- 3) Assemble (single multi-study source; same filter + parquet) ----------
-uv run python scripts/assemble_multistudy_loco.py --data-root microflow_data \
-  --cohorts cmd_crc_v1 --out crc_shotgun_multistudy_v1 --group-column Disease
-
-# --- 4) Leakage-clean LOCO (AUPRC + AUROC; --positive-label crc) --------------
-uv run python scripts/run_loco_rigorous.py --data-root microflow_data \
-  --cohort crc_shotgun_multistudy_v1 \
-  --tree microflow_data/processed/gtdb_tree/gtdb_bac120_species.nwk \
-  --tree-identity "GTDB r232" \
-  --group-column Disease --positive-label crc --cohort-column Cohort \
-  --min-per-class 10 --time-limit 600
-
-# --- 5) Pilot: transport biomarkers + PCoA/PERMANOVA + conformal -------------
-uv run python scripts/run_ibd_pilot.py --data-root microflow_data \
-  --cohort crc_shotgun_multistudy_v1 \
-  --tree microflow_data/processed/gtdb_tree/gtdb_bac120_species.nwk \
-  --tree-identity "GTDB r232" --held-out YachidaS_2019 \
-  --group-column Disease --positive-label crc \
-  --cohort-column Cohort --population-column country --max-map-samples 2000
-
-# --- 6) Edge-rank cutoff -----------------------------------------------------
-uv run python scripts/edge_rank_cutoff.py \
-  --flow runs/crc_shotgun_multistudy_v1_pilot/transport_flow.parquet --q-max 0.05
-
-# --- 7) Automated LLM report --------------------------------------------------
-uv run python scripts/microflow_report.py \
-  --run-dir runs/crc_shotgun_multistudy_v1_pilot \
-  --positive-label crc --negative-label control \
-  --cohort-summary "7 cMD CRC shotgun studies (FRA/AUT/CHN/DEU/USA/ITA/JPN); leave-one-study-out."
-```
-
----
-
-## Outputs & how to read the figures
-
-Each pilot run writes to `runs/<cohort>_pilot/`:
-
-| Artifact | Meaning |
+| Check | Result |
 |---|---|
-| `transport_flow.parquet` | every edge: `clade_name`, `f_e`, `direction`, `b_e`, `w_e`, permutation `p`, BH `q` |
-| `fig3_decomposition.png` | cumulative `W_1 = Σ w_e` vs edges ranked by contribution — the scree-like curve; the knee (Eq. 12) is where added lineages stop buying distance |
-| `fig4_biomarkers.png` | top clades by `w_e`. **Red bar = up in case (disease), `f_e > 0`; blue bar = up in control, `f_e < 0`.** Bar length = `w_e`; `q` annotated |
-| `fig5_abstention.png` | conformal abstention rate vs target coverage `1 − α`. Each dot = one tested confidence level (e.g. 0.80 / 0.90 / 0.95); higher demanded coverage → more abstention |
-| `fig6_pcoa_permanova.png` | PCoA on the tree-Wasserstein distance + PERMANOVA `R²` (Eq. 11) for Disease vs geography |
-| `manifest.toml` | content-hashed reproducibility record |
+| Unit and property tests (`pytest -q -m "not data"`) | 175 tests, including exact identities (weighted UniFrac = $W_1$ = the optimal-transport LP; flow conservation; the CMH identity; Lorenz dynamic programme = brute force; a PSD nosology Gram matrix) and agreement with reference implementations (statsmodels OLS with HC3 standard errors, BH and BY) |
+| Permutation engine | the vectorised studentised statistic equals a brute-force refit to $10^{-15}$; type I error 0.044–0.062 at nominal 0.05 with up to 8 covariates per stratum and with unequal group variances (ratio 4, 1:2 imbalance) |
+| Independent statistical review | two rounds by a reviewer that had not written the code: 2 critical, 5 major and 9 minor issues, all fixed ([METHODS §12–13](docs/v2/METHODS.md)) |
+| Blinded end-to-end validation, round 1 | 10 coded public datasets (5 true, 5 with permuted labels); specificity 5/5, sensitivity 2/2 at ≥ 100 per group, direction 3 of 5 correct and none wrong, colorectal cancer matched to the atlas; IBD direction and atlas match missed ([details](docs/v2/validation/BLIND_RESULTS.md)) |
+| Blinded end-to-end validation, round 2 | 6 coded datasets from 3 new sources (gastrectomy, colorectal cancer by 16S, IBS) with the fixed engine: specificity 3/3; the gastrectomy dataset was missed (omnibus p = 0.022 against the pre-registered 0.01). Its inspection showed oral shifts visible only in typical samples and a trace contaminant among the TreeBH taxa, which led to the rank check and the technical-signal flag; on that dataset the rank check points the published way for 12 of the 14 pre-registered lineages, 11 of them with p < 0.05 (post hoc, so not yet a blind validation) ([details](docs/v2/validation/BLIND_RESULTS.md)) |
+| Blinded end-to-end validation, round 3 | 6 coded datasets from 3 new 16S sources with the final engine: no false signal, no atlas match and no technical flag in the 3 permuted datasets (strict criteria); the IBD family cohort was detected; a colorectal-cancer cohort of 42 per group was missed narrowly (combined p = 0.054) with every published direction reproduced. Over all three rounds: 0 of 11 permuted datasets gave a signal, and no case group was ever called wrongly |
+| Pre-registered confirmatory test (held-out Metalog studies) | H-1(a) replicated: the periodontal module rose in colorectal cancer ($t=4.50$, 1,039 samples, 6 studies) and not in 4 of 6 other diseases; clade coherence held in 5 of 7 diseases ([results](docs/v2/prereg/CONFIRMATORY_RESULTS.md)) |
 
-LOCO metrics land in `runs/<cohort>_loco_rigorous/loco_rigorous_{auprc.csv,summary.json}` (now carrying both `auprc_*` and `auroc_*`).
+**Known limitations.** With strongly unequal dispersion (for example a 40-fold variance difference)
+in small, skewed, unbalanced groups, branch-level tests of *mean* change are optimistic; the report
+measures the dispersion ratio of your groups and warns when it is above 2 or below 1/2. Flows are
+changes in relative, not absolute, abundance. The atlas rests on the discovery half of Metalog, and
+its IBD entries on three studies each. The full list is in
+[`docs/v2/FINAL_REVIEW.md`](docs/v2/FINAL_REVIEW.md#4-limitations-that-remain).
 
-> If `fig4` shows numeric y-labels (`0.0`, `8.0`), they are GTDB internal-node bootstrap values. `src/microflow/engine/clade_labels.py` (wired into `run_ibd_pilot.py`) replaces them with readable Latin names from descendant tips — rerun the pilot to regenerate named figures.
+---
 
-### Inspecting raw clade membership (`inspect_clade.py`)
+## Using MicroFlow from Python
 
-The figures and `transport_flow.parquet` name each lineage with a GTDB label
-(`f__Peptoniphilaceae`, `Fusobacterium_nucleatum`) and, for an unnamed internal
-clade, only **three example species plus a count** (`unnamed clade (64 spp.: …, +61)`).
-`scripts/inspect_clade.py` opens the *full* membership those labels stand for — it
-reads the processed tree table (`species_to_leaf.parquet`, one row per GTDB species:
-`gtdb_species`, full `gtdb_taxon` lineage, `representative_accession`) directly, so
-no pipeline rerun is needed. Depends only on `pandas` + `pyarrow` (core deps); CPU,
-no tree parsing.
+```python
+import microflow.api as mf
+from microflow.concepts.design import AnalysisSpec, ContrastSpec
 
-**Modes**
-
-| Mode | Answers | Reads |
-|---|---|---|
-| `--taxon <clade>` | *Which species sit inside this clade?* — any rank `d/p/c/o/f/g`, or a bare name | `species_to_leaf.parquet` |
-| `--species <name>` | *Is this species in the tree, and what is its full lineage / accession?* | `species_to_leaf.parquet` |
-| `--list <rank>` | *What taxa exist at this rank, and how many species does each hold?* | `species_to_leaf.parquet` |
-| `--flow <parquet>` | *Show every ranked transport-flow edge with `f_e / w_e / q`* (figures show only the top) | `runs/<run>/transport_flow.parquet` |
-
-**Usage — step by step**
-
-```bash
-# 1) help / all options
-uv run python scripts/inspect_clade.py --help
-
-# 2) every species under a clade — e.g. the Coprobacter genus flagged up_in_crc
-uv run python scripts/inspect_clade.py --taxon g__Coprobacter
-
-# 3) a whole family, written to CSV (supplementary-table friendly)
-uv run python scripts/inspect_clade.py --taxon f__Barnesiellaceae --out barnesiellaceae_clade.csv
-
-# 4) find a species and show its full lineage + representative accession
-uv run python scripts/inspect_clade.py --species "Fusobacterium nucleatum"
-
-# 5) list every family by species count (swap f for d|p|c|o|g)
-uv run python scripts/inspect_clade.py --list f --top 20
-
-# 6) re-rank a run's flow edges (ALL of them) with FDR q, then expand any clade above
-uv run python scripts/inspect_clade.py \
-  --flow runs/crc_shotgun_multistudy_v1_pilot/transport_flow.parquet --top 20 --q-max 0.05
+ref = mf.load_reference()                                  # GTDB r226 (cached after the first call)
+prof = mf.read_profiles("my_profiles.tsv", "my_samples.csv")
+placement = mf.place(prof, ref)
+spec = AnalysisSpec(contrasts=[ContrastSpec(
+    name="CRC vs control", variable="disease", case_values=["CRC"],
+    control_values=["control"], stratum="study")])
+run_dir = mf.run(prof, spec, placement, "runs/first")
+mf.report(run_dir)
 ```
 
-Every mode also accepts `--out FILE.csv` (full, untruncated result) and `--tree-dir` (if the tree lives elsewhere).
+## Using MicroFlow with an LLM assistant
 
-**When to reach for it**
+`microflow serve` starts a Model Context Protocol server (install the `mcp` extra). Its typed tools
+(`mf_inspect_input`, `mf_design_suggest`, `mf_run_flow`, `mf_summarize_run`, `mf_top_clades`, `mf_compare_atlas`,
+`mf_render_report`, `mf_explain`) let Claude Desktop or another client run analyses for you. Every
+number returned comes from the run files, and the optional explanation step refuses causal language
+and rejects any number that is not in the results.
 
-| Situation | How |
+## What a run folder contains
+
+| File | Content |
 |---|---|
-| `fig4` / `transport_flow` shows `unnamed clade (… +61)` and you want the **other 61 species**, not just the three examples | read an example species with `--species`, then `--taxon` that genus/family |
-| A literature marker (e.g. *Fusobacterium nucleatum*) — confirm it is **in the GTDB reference** and read its exact lineage / accession before citing | `--species` |
-| Deciding interpretation granularity — how many species a family spans, or which families dominate the reference | `--list` |
-| You need the **complete** biomarker list with FDR `q` (figures print only the top-k lineages) for a supplement or re-analysis | `--flow … --out edges.csv` |
-| Stating a compositional result correctly — a flow is always *against* a sister clade; list both sides' members before writing "up/down" | `--taxon` on each side |
-| Building a paper supplementary table of clade↔species membership | any mode `+ --out FILE.csv` |
-
-> **Reference vs run.** `--taxon` / `--species` / `--list` describe the **GTDB reference tree** — run-independent, same answer every time. `--flow` is **run-specific**. Note that an `unnamed clade` edge's *exact* members are that run's pruned-tree descendants; `--taxon g__… / f__…` enumerates the clade from the **reference** tree (a superset of the pruned edge) — usually what you want for interpretation, but not byte-identical to the edge.
+| `report.html` | the self-contained report (works offline) |
+| `summary.json`, `manifest.json` | key numbers per contrast; versions, seeds, design and input hashes |
+| `contrast/<name>/edges.parquet` | every branch: flow, HC3 SE, $t$, p, BH and BY $q$, one-sided p, prevalence, whether it was tested, display flag |
+| `contrast/<name>/taxa.parquet` | every taxon: net change, Simes p, TreeBH selection, BY $q$ |
+| `contrast/<name>/modules.parquet` | module influx, $t$, p |
+| `tree.nwk`, `tips.parquet`, `flows.parquet` | the analysis tree, tip lineages and tip effects, branch flows |
 
 ---
 
-## Automated LLM report (.env + MCP)
+## Project layout
 
-`scripts/microflow_report.py` builds a report **from already-computed results, read-only** — it never alters the biology, math, statistics, or any output file. It assembles the fixed results, then (optionally) lets an agent call your MCP servers to ground them.
+| Path | Role |
+|---|---|
+| `src/microflow/` | the package: `io`, `taxonomy`, `tree`, `engine`, `inference`, `confounders`, `atlas`, `benchmark`, `report`, `viz`, `cli`, `agent`, `analyst` |
+| `scripts/data`, `scripts/analysis`, `scripts/validation` | numbered pipelines for the reference, the atlas, the benchmark and the blinded validation |
+| `docs/v2/` | PRD, methods, final review, input specification, pre-registration, validation records |
+| `examples/` | a simulated example with a known answer |
+| `tests/` | unit, property and data tests |
 
-1. Put a foundation-model key in `./.env` (provider auto-detected; Gemini default):
+## Citation
 
-```bash
-# .env
-GEMINI_API_KEY=...
-MICROFLOW_GEMINI_MODEL=gemini-2.5-flash-lite
-# or ANTHROPIC_API_KEY=... / OPENAI_API_KEY=...
-```
+MicroFlow is described in a manuscript in preparation. Until then, please cite this repository and
+the resources it builds on: GTDB ([Parks et al. 2021](https://doi.org/10.1093/nar/gkab776)),
+MetaPhlAn 4 ([Blanco-Míguez et al. 2023](https://doi.org/10.1038/s41587-023-01688-w)),
+Metalog, and the tree-Wasserstein framework ([Evans & Matsen 2012](https://doi.org/10.1111/j.1467-9868.2011.01018.x)).
 
-2. Register the MCP servers you want in `src/microflow/config/microflow_mcp_servers.json` (stdio JSON, schema mirrors `claude_desktop_config.json`). Each user picks their own — e.g. `simple-pubmed` (literature concordance), `tavily-remote-mcp` / `firecrawl-mcp` (web/community context), `sequential-thinking` (deeper reasoning):
+## License
 
-```json
-{
-  "mcpServers": {
-    "simple-pubmed": { "command": "python", "args": ["-m", "mcp_simple_pubmed"],
-                       "env": { "PUBMED_EMAIL": "you@example.com", "PUBMED_API_KEY": "" } },
-    "sequential-thinking": { "command": "npx", "args": ["-y", "@modelcontextprotocol/server-sequential-thinking"] }
-  }
-}
-```
-
-3. Run step 6/7 above. The agent (`src/microflow/reporting/agent_report.py`) wires those servers as PydanticAI toolsets, calls them while writing, and saves `runs/<run>/report/analyst_report.md` (+ `context.md` recording the fixed inputs). Use `--no-mcp` for the structured, PMID-validated path with no tool calls.
-
----
-
-## Repository layout
-
-```
-src/microflow/
-  engine/        # tree-Wasserstein distance, transport flow f_e, clade_labels, biomarkers, tree
-  features/      # PhILR balances
-  preprocessing/ # DEBIAS-M wrapper (leakage-safe)
-  downstream/    # AutoGluon + RandomForest, conformal (Mondrian/weighted), SHAP, LOCO
-  map/           # PCoA / PERMANOVA / UMAP-on-UniFrac
-  analyst/       # LLM-as-Analyst (providers, MCP client, citation invariants, 3-step runner)
-  reporting/     # figures_v6, assemble, agent_report (MCP-tool-using composer), html/pdf
-  config/        # secrets (.env), microflow_mcp_servers.json
-scripts/         # raw->processed ETL, assemble, run_loco_rigorous, run_ibd_pilot, edge_rank_cutoff, microflow_report, inspect_clade
-data/raw/**      # immutable provenance      data/processed/**  # transforms
-runs/            # per-run outputs (figures, parquet, manifests, reports)
-intfiles/        # internal records (e.g. results_ibd_crc_summary.md)
-```
-
----
-
-## Scope, limitations & citation
-
-- **Single distance object:** α = 1 weighted UniFrac everywhere (the mass-conservation read of `f_e` requires it).
-- **Report `f_e`, not the coupling `π`** — only the net edge flow is unique on a tree.
-- **Honest limitations:** community-level disease effect is small (`R² ≈ 1–1.4 %`); large heterogeneous folds (GMrepo, Yachida) are the hardest; complex models do not reliably beat classical baselines on prediction (so accuracy is not the claim).
-- **Flow-Matching (OT-CFM) is an optional, gated extension** justified only on few-step efficiency + fairness, never accuracy; no core result depends on it.
-- **Research use only.** The disease→health flow is an intervention *design target / hypothesis*, not a validated or causal result.
-
-If you use MicroFlow, please cite the engine result (weighted UniFrac = tree-Wasserstein, Evans & Matsen 2012) together with this repository. License: MIT.
+Code: MIT ([LICENSE.md](LICENSE.md)). Atlas data: ODbL-1.0. Reference data downloaded by
+`microflow setup` keep their original licences.

@@ -1,0 +1,25 @@
+distance,subset,term,partial_R2,perm_p
+W1,all,study (marginal),0.2155,
+W1,all (n=1128),crc | study+others,0.0108,0.005
+W1,all (n=1128),BMI | study+others,0.0007,0.3
+W1,all (n=1128),age | study+others,0.0035,0.005
+W1,all (n=1128),sex | study+others,0.0013,0.1
+W1,controls (n=563),BMI | study+others,0.0013,0.33
+W1,controls (n=563),age | study+others,0.0034,0.03
+W1,controls (n=563),sex | study+others,0.0023,0.13
+Aitchison,all,study (marginal),0.0686,
+Aitchison,all (n=1128),crc | study+others,0.0051,0.005
+Aitchison,all (n=1128),BMI | study+others,0.0016,0.01
+Aitchison,all (n=1128),age | study+others,0.0042,0.005
+Aitchison,all (n=1128),sex | study+others,0.0025,0.005
+Aitchison,controls (n=563),BMI | study+others,0.0024,0.04
+Aitchison,controls (n=563),age | study+others,0.005,0.005
+Aitchison,controls (n=563),sex | study+others,0.0028,0.005
+BrayCurtis,all,study (marginal),0.0784,
+BrayCurtis,all (n=1128),crc | study+others,0.0047,0.005
+BrayCurtis,all (n=1128),BMI | study+others,0.0017,0.005
+BrayCurtis,all (n=1128),age | study+others,0.0032,0.005
+BrayCurtis,all (n=1128),sex | study+others,0.0035,0.005
+BrayCurtis,controls (n=563),BMI | study+others,0.0023,0.1
+BrayCurtis,controls (n=563),age | study+others,0.0051,0.005
+BrayCurtis,controls (n=563),sex | study+others,0.0043,0.005

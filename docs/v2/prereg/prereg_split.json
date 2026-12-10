@@ -1,0 +1,112 @@
+{
+  "seed": 20261129,
+  "sha256": "35754b20df30a5e853abf52e4c0eb6bdd4bf955b1cfd1f9d901a2963bfe5b4ad",
+  "roles": {
+    "colorectal cancer": "confirmatory (split)",
+    "Parkinson's disease": "confirmatory (split)",
+    "Clostridium difficile infection": "confirmatory (split)",
+    "Crohn's disease": "confirmatory (split)",
+    "ulcerative colitis": "confirmatory (split)",
+    "adenoma": "confirmatory (split)",
+    "type 2 diabetes": "confirmatory (split)",
+    "HIV": "exploratory (discovery only)"
+  },
+  "balance": {
+    "candidates": 2000,
+    "chosen": 265,
+    "halves_with_lt2_studies": 0,
+    "max_abs_log_size_ratio": 0.6983691245410969
+  },
+  "per_disease": [
+    {
+      "contrast": "Clostridium difficile infection",
+      "half": "discovery",
+      "studies": 4,
+      "samples": 163
+    },
+    {
+      "contrast": "Clostridium difficile infection",
+      "half": "validation",
+      "studies": 3,
+      "samples": 170
+    },
+    {
+      "contrast": "Crohn's disease",
+      "half": "discovery",
+      "studies": 3,
+      "samples": 335
+    },
+    {
+      "contrast": "Crohn's disease",
+      "half": "validation",
+      "studies": 2,
+      "samples": 218
+    },
+    {
+      "contrast": "HIV",
+      "half": "discovery",
+      "studies": 3,
+      "samples": 148
+    },
+    {
+      "contrast": "Parkinson's disease",
+      "half": "discovery",
+      "studies": 5,
+      "samples": 595
+    },
+    {
+      "contrast": "Parkinson's disease",
+      "half": "validation",
+      "studies": 5,
+      "samples": 1155
+    },
+    {
+      "contrast": "adenoma",
+      "half": "discovery",
+      "studies": 2,
+      "samples": 213
+    },
+    {
+      "contrast": "adenoma",
+      "half": "validation",
+      "studies": 2,
+      "samples": 144
+    },
+    {
+      "contrast": "colorectal cancer",
+      "half": "discovery",
+      "studies": 7,
+      "samples": 796
+    },
+    {
+      "contrast": "colorectal cancer",
+      "half": "validation",
+      "studies": 6,
+      "samples": 1040
+    },
+    {
+      "contrast": "type 2 diabetes",
+      "half": "discovery",
+      "studies": 2,
+      "samples": 384
+    },
+    {
+      "contrast": "type 2 diabetes",
+      "half": "validation",
+      "studies": 2,
+      "samples": 191
+    },
+    {
+      "contrast": "ulcerative colitis",
+      "half": "discovery",
+      "studies": 3,
+      "samples": 250
+    },
+    {
+      "contrast": "ulcerative colitis",
+      "half": "validation",
+      "studies": 2,
+      "samples": 161
+    }
+  ]
+}

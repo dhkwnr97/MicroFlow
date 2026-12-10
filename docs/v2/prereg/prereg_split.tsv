@@ -1,0 +1,45 @@
+study_code	half	continent	diseases	n_samples
+Bai_2021_HIV	discovery	Europe	HIV	24
+Bedarf_2017_Parkinson	validation	Europe	Parkinson's disease	59
+Boktor_2022_PD_RUMC	validation	North America	Parkinson's disease	126
+Boktor_2022_PD_TBC	discovery	North America	Parkinson's disease	118
+Braun_2024_Crohn	discovery	Asia	Crohn's disease	38
+Chen_2022_Parkinson	discovery	Asia	Parkinson's disease	107
+Chen_2023_uc_FMT_capsule	validation	Asia	ulcerative colitis	29
+Damman_2015_FMT_UC	discovery	North America	ulcerative colitis	11
+Duan_2020_CDI_ICU	discovery	Asia	Clostridium difficile infection	10
+Duru_2023_Parkinson	discovery	Europe	Parkinson's disease	134
+Feng_2015_CRC_Austria	discovery	Europe	colorectal cancer	109
+Franzosa_2018_IBD	validation	North America	Crohn's disease;ulcerative colitis	220
+Gao_2021_CRC	discovery	Asia	colorectal cancer	86
+Hale_2018_CRC	validation	North America	colorectal cancer	22
+Hall_2017_IBD	discovery	North America	Crohn's disease;ulcerative colitis	31
+Hannigan_2018_CRC	discovery	North America	adenoma;colorectal cancer	82
+He_2017_Crohn	validation	Asia	Crohn's disease	74
+Hu_2023_Diabetes	validation	Asia	type 2 diabetes	95
+Jo_2022_PD	discovery	Asia	Parkinson's disease	156
+Karcher_2022_FMT	discovery	Europe	Clostridium difficile infection	97
+Karlsson_2013_T2D	validation	Europe	type 2 diabetes	96
+Ke_2024_Cdiff	validation	North America	Clostridium difficile infection	73
+Kim_2020_CDI	validation	Asia	Clostridium difficile infection	87
+Kumar_2017_FMT_CDI	discovery	North America	Clostridium difficile infection	13
+Kumbhari_2024_IBD	discovery	unknown	Crohn's disease;ulcerative colitis	435
+Liu_2022_CRC_China	validation	Asia	colorectal cancer	164
+Liu_2023_Mongolia_diabetes	discovery	Asia	type 2 diabetes	18
+Lu_2018_HIV	discovery	Asia	HIV	71
+Mao_2022_PD	validation	Asia	Parkinson's disease	78
+Milani_2016_elderly_CDI	validation	Europe	Clostridium difficile infection	10
+Nishiwaki_2024_Parkinson	validation	Asia	Parkinson's disease	167
+Piccinno_2025_IIGM-CZ	validation	Europe	adenoma;colorectal cancer	124
+Qian_2020_PD	discovery	Asia	Parkinson's disease	80
+Qin_2012_T2D	discovery	Asia	type 2 diabetes	366
+Rocafort_2019_HIV	discovery	Africa	HIV	53
+Thomas_2019_CRC_Italy	validation	Europe	adenoma;colorectal cancer	140
+Verma_2021_FMT_rCDI	discovery	North America	Clostridium difficile infection	43
+Vogtmann_2016_CRC_USA	discovery	North America	colorectal cancer	104
+Wallen_2022_PD	validation	North America	Parkinson's disease	725
+Wirbel_2019_CRC_Germany	discovery	Europe	colorectal cancer	120
+Xu_2022_CRC_adenoma	discovery	Asia	adenoma;colorectal cancer	190
+Yachida_2019_CRC	validation	Asia	colorectal cancer	508
+Yang_2020_CRC	discovery	Asia	colorectal cancer	193
+Yu_2017_CRC_China	validation	Asia	colorectal cancer	128

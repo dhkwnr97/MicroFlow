@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="{{ lang }}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="generator" content="MicroFlow {{ version }}">
+<title>{{ title }}</title>
+<style>
+:root { --up:#b2182b; --down:#2166ac; --ns:#8a8a8a; --ink:#1f2328; --muted:#5b636b; --line:#d9dde1;
+        --bg:#ffffff; --panel:#f6f8fa; --accent:#3a4a5a; }
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body { margin:0; font-family: -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", sans-serif;
+       color: var(--ink); background: var(--bg); line-height: 1.55; font-size: 15px; }
+.layout { display:flex; max-width: 1400px; margin: 0 auto; }
+nav.toc { position: sticky; top: 0; align-self: flex-start; width: 230px; flex: 0 0 230px; height: 100vh;
+          overflow-y: auto; padding: 22px 14px; border-right: 1px solid var(--line); font-size: 13.5px; background: #fbfcfd; }
+nav.toc a { display:block; color: var(--accent); text-decoration:none; padding: 3px 6px; border-radius: 4px; }
+nav.toc a:hover { background: #e9eef3; }
+nav.toc .sub { padding-left: 16px; font-size: 13px; }
+nav.toc .brand { font-weight: 700; font-size: 15px; margin-bottom: 10px; color: var(--ink); }
+main { flex: 1 1 auto; min-width: 0; padding: 26px 40px 80px; }
+h1 { font-size: 27px; margin: 0 0 4px; }
+h2 { font-size: 22px; margin: 44px 0 10px; padding-top: 8px; border-top: 2px solid var(--line); }
+h3 { font-size: 17px; margin: 28px 0 8px; }
+p.meta, .muted { color: var(--muted); font-size: 13.5px; }
+.narrative li { margin: 4px 0; }
+.narrative { padding-left: 20px; }
+.cards { display:grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 12px; margin: 14px 0 18px; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 10px 14px; }
+.card .label { font-size: 12.5px; color: var(--muted); text-transform: uppercase; letter-spacing: .03em; }
+.card .value { font-size: 22px; font-weight: 650; margin: 2px 0; font-variant-numeric: tabular-nums; }
+.card .hint { font-size: 12.5px; color: var(--muted); }
+.callout { background: #fff8e6; border: 1px solid #f0d58c; border-radius: 8px; padding: 10px 14px; font-size: 14px; }
+figure { margin: 14px 0 22px; }
+figure img { max-width: 100%; height: auto; border: 1px solid var(--line); border-radius: 6px; background: #fff; }
+figcaption { font-size: 13px; color: var(--muted); margin-top: 6px; }
+.fig-row { display:grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 18px; }
+.plotly-box { border: 1px solid var(--line); border-radius: 6px; padding: 4px; margin: 10px 0 20px; }
+.table-wrap { overflow-x: auto; max-height: 560px; overflow-y: auto; border: 1px solid var(--line); border-radius: 6px; margin: 8px 0 20px; }
+table { border-collapse: collapse; width: 100%; font-size: 13.5px; font-variant-numeric: tabular-nums; }
+th, td { padding: 6px 10px; text-align: left; border-bottom: 1px solid #eceff2; vertical-align: top; }
+th { position: sticky; top: 0; background: #eef2f5; font-weight: 600; z-index: 1; }
+table.sortable th { cursor: pointer; user-select: none; white-space: nowrap; }
+table.sortable th::after { content: " \2195"; color: #9aa4ad; font-size: 11px; }
+table.sortable th[data-order="asc"]::after { content: " \25B2"; color: var(--accent); }
+table.sortable th[data-order="desc"]::after { content: " \25BC"; color: var(--accent); }
+tbody tr:nth-child(even) { background: #fafbfc; }
+td.num { white-space: nowrap; }
+td.up { color: var(--up); font-weight: 600; white-space: nowrap; }
+td.down { color: var(--down); font-weight: 600; white-space: nowrap; }
+.contrast-head .groups { font-size: 14px; color: var(--muted); }
+details { margin: 8px 0 16px; }
+summary { cursor: pointer; color: var(--accent); font-weight: 600; }
+pre { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 12px; overflow: auto;
+      font-size: 12px; max-height: 520px; }
+dl.settings { display:grid; grid-template-columns: max-content auto; gap: 4px 18px; font-size: 14px; }
+dl.settings dt { color: var(--muted); }
+.legend-inline span { display:inline-block; margin-right: 14px; font-size: 13px; }
+.sw { display:inline-block; width: 12px; height: 12px; border-radius: 2px; vertical-align: -1px; margin-right: 4px; }
+footer { margin-top: 50px; font-size: 12.5px; color: var(--muted); }
+@media (max-width: 900px) { nav.toc { display:none; } main { padding: 18px; } }
+@media print { nav.toc { display:none; } .table-wrap { max-height:none; overflow: visible; } h2 { page-break-before: always; } }
+</style>
+{{ plotly_js | safe }}
+</head>
+<body>
+<div class="layout">
+<nav class="toc" aria-label="Contents">
+  <div class="brand">MicroFlow report</div>
+  <a href="#overview">Overview</a>
+  <a href="#data-quality">Data &amp; quality</a>
+  {% for c in contrasts %}
+  <a href="#contrast-{{ c.slug }}">{{ c.name }}</a>
+  <a class="sub" href="#tree-{{ c.slug }}">tree</a>
+  <a class="sub" href="#clades-{{ c.slug }}">top clades</a>
+  {% endfor %}
+  {% if shared %}<a href="#shared">Shared across contrasts</a>{% endif %}
+  <a href="#methods">Methods in brief</a>
+  <a href="#limitations">Limitations</a>
+  <a href="#reproducibility">Reproducibility</a>
+</nav>
+<main>
+<header>
+  <h1>{{ title }}</h1>
+  <p class="meta">MicroFlow {{ version }} &middot; run created {{ created }} &middot; all numbers below are read from the run folder</p>
+</header>
+
+<section id="overview">
+  <h2>Overview</h2>
+  <ul class="narrative">
+  {% for s in overview %}<li>{{ s }}</li>{% endfor %}
+  </ul>
+  <div class="callout">How to read this report: MicroFlow compares <b>relative</b> abundances on the GTDB tree of life.
+  A branch that is <span style="color:var(--up);font-weight:600">&#9650; higher</span> or
+  <span style="color:var(--down);font-weight:600">&#9660; lower</span> means that the clade below it makes up a larger or
+  smaller share of the community. These are associations, not proof of cause, and every named clade comes with a
+  q-value (false discovery rate).</div>
+</section>
+
+<section id="data-quality">
+  <h2>Data &amp; quality</h2>
+  <div class="cards">
+  {% for k in quality %}
+    <div class="card"><div class="label">{{ k.label }}</div><div class="value">{{ k.value }}</div><div class="hint">{{ k.hint }}</div></div>
+  {% endfor %}
+  </div>
+  {% if place_rows %}
+  <h3>How taxa were placed on the tree</h3>
+  <div class="table-wrap"><table class="sortable">
+    <thead><tr><th>aspect</th><th>value</th><th>taxa</th><th>share</th></tr></thead>
+    <tbody>
+    {% for r in place_rows %}<tr>{% for c in r %}<td data-sort="{{ c.sort }}"{% if c.cls %} class="{{ c.cls }}"{% endif %}>{{ c.text }}</td>{% endfor %}</tr>{% endfor %}
+    </tbody></table></div>
+  {% endif %}
+  {% for c in contrasts %}
+  <details{% if loop.first %} open{% endif %}>
+    <summary>Strata used for &ldquo;{{ c.name }}&rdquo; (stratum column: {{ c.stratum }})</summary>
+    <div class="table-wrap"><table class="sortable">
+      <thead><tr><th>stratum</th><th>samples</th><th>cases</th><th>controls</th><th>covariates used</th></tr></thead>
+      <tbody>
+      {% for r in c.strata_rows %}<tr>{% for x in r %}<td data-sort="{{ x.sort }}"{% if x.cls %} class="{{ x.cls }}"{% endif %}>{{ x.text }}</td>{% endfor %}</tr>{% endfor %}
+      </tbody></table></div>
+    {% if c.dropped %}<p class="muted">Dropped strata (no cases or no controls): {{ c.dropped | join(", ") }}</p>{% endif %}
+    <figure><img alt="samples per stratum" src="data:image/png;base64,{{ c.strata_png }}"></figure>
+  </details>
+  {% endfor %}
+</section>
+
+{% for c in contrasts %}
+<section id="contrast-{{ c.slug }}" class="contrast">
+  <h2 class="contrast-head">Contrast: {{ c.name }}</h2>
+  {% if c.groups %}<p class="groups muted">{{ c.groups }} &middot; stratified by {{ c.stratum }}</p>{% endif %}
+  <div class="cards">
+  {% for k in c.cards %}
+    <div class="card"><div class="label">{{ k.label }}</div><div class="value">{{ k.value }}</div><div class="hint">{{ k.hint }}</div></div>
+  {% endfor %}
+  </div>
+  <h3>In plain words</h3>
+  <ul class="narrative">
+  {% for s in c.narrative %}<li>{{ s }}</li>{% endfor %}
+  </ul>
+
+  <h3 id="tree-{{ c.slug }}">Where on the tree</h3>
+  <figure>
+    <img alt="circular tree of {{ c.name }}" src="data:image/png;base64,{{ c.tree_png }}">
+    <figcaption>Circular GTDB tree collapsed to {{ collapse_rank }} level. Red = {{ c.up }}, blue = {{ c.down }},
+    grey = not significant (BH FDR {{ c.fdr }}); thicker branches move more relative abundance. Wedges are collapsed
+    taxa (outlined if they contain significant sub-branches); the outer ring marks phyla.
+    High-resolution files: <code>{{ c.tree_files[0] }}</code>, <code>{{ c.tree_files[1] }}</code>.</figcaption>
+  </figure>
+  <h3>Taxonomy view (interactive)</h3>
+  <div class="plotly-box">{{ c.sunburst | safe }}</div>
+
+  <h3 id="clades-{{ c.slug }}">Top significant clades</h3>
+  {% if c.top_rows %}
+  <p class="muted">Branches significant at FDR {{ c.fdr }} that are the top of their significant lineage, sorted by their
+  share of the shift{% if c.n_top > c.top_rows | length %} (showing {{ c.top_rows | length }} of {{ c.n_top }}; the full table is <code>contrast/{{ c.slug }}/edges.parquet</code>){% endif %}.
+  &ldquo;Change&rdquo; is the difference in the clade's relative abundance in percentage points{{ c.per_unit }}.</p>
+  <div class="table-wrap"><table class="sortable">
+    <thead><tr><th>clade</th><th>direction</th><th>change</th><th>q (BH)</th><th>tips</th><th>transport</th></tr></thead>
+    <tbody>
+    {% for r in c.top_rows %}<tr>{% for x in r %}<td data-sort="{{ x.sort }}"{% if x.cls %} class="{{ x.cls }}"{% endif %}{% if x.title %} title="{{ x.title }}"{% endif %}>{{ x.text }}</td>{% endfor %}</tr>{% endfor %}
+    </tbody></table></div>
+  {% else %}
+  <p class="muted">No branch passed the FDR {{ c.fdr }} threshold for this contrast.</p>
+  {% endif %}
+
+  <h3>Named taxa selected by TreeBH</h3>
+  {% if c.treebh_rows %}
+  <p class="muted">Most specific selected taxa (a taxon is omitted when a deeper selected taxon contains exactly the same tips).</p>
+  <div class="table-wrap"><table class="sortable">
+    <thead><tr><th>taxon</th><th>rank</th><th>direction</th><th>net change</th><th>tips</th><th>permutation p</th></tr></thead>
+    <tbody>
+    {% for r in c.treebh_rows %}<tr>{% for x in r %}<td data-sort="{{ x.sort }}"{% if x.cls %} class="{{ x.cls }}"{% endif %}{% if x.title %} title="{{ x.title }}"{% endif %}>{{ x.text }}</td>{% endfor %}</tr>{% endfor %}
+    </tbody></table></div>
+  {% else %}
+  <p class="muted">TreeBH selected no named taxon for this contrast.</p>
+  {% endif %}
+
+  <h3>Predefined taxon modules</h3>
+  {% if c.module_rows %}
+  <div class="table-wrap"><table class="sortable">
+    <thead><tr><th>module</th><th>genera</th><th>tips</th><th>direction</th><th>net change</th><th>internal transport</th><th>p</th></tr></thead>
+    <tbody>
+    {% for r in c.module_rows %}<tr>{% for x in r %}<td data-sort="{{ x.sort }}"{% if x.cls %} class="{{ x.cls }}"{% endif %}>{{ x.text }}</td>{% endfor %}</tr>{% endfor %}
+    </tbody></table></div>
+  {% if c.modules_png %}<figure><img alt="module changes" src="data:image/png;base64,{{ c.modules_png }}"></figure>{% endif %}
+  {% else %}
+  <p class="muted">No predefined modules were analysed.</p>
+  {% endif %}
+
+  <h3>Depth and branch-level overview</h3>
+  <div class="fig-row">
+    <figure><img alt="depth profile" src="data:image/png;base64,{{ c.depth_png }}">
+      <figcaption>Share of the shift by the deepest taxonomic rank shared by all members of a branch.</figcaption></figure>
+    <figure><img alt="volcano plot" src="data:image/png;base64,{{ c.volcano_png }}">
+      <figcaption>Every branch: change in relative abundance against its p-value; coloured branches pass the FDR.</figcaption></figure>
+  </div>
+</section>
+{% endfor %}
+
+{% if shared %}
+<section id="shared">
+  <h2>Shared across contrasts</h2>
+  <div class="cards">
+  {% for k in shared.cards %}
+    <div class="card"><div class="label">{{ k.label }}</div><div class="value">{{ k.value }}</div><div class="hint">{{ k.hint }}</div></div>
+  {% endfor %}
+  </div>
+  <p class="muted">Contrasts compared: {{ shared.included | join(", ") }}{% if shared.excluded %} &middot; left out (per-unit trends): {{ shared.excluded | join(", ") }}{% endif %}</p>
+  <ul class="narrative">
+  {% for s in shared.narrative %}<li>{{ s }}</li>{% endfor %}
+  </ul>
+  <h3>Branches with the most consistent direction</h3>
+  {% if shared.rows %}
+  <p class="muted">Sorted by the directional partial-conjunction p-value; {{ shared.n_sig }} branch(es) pass the FDR. &ldquo;Shared flow&rdquo; is the consensus (KR-median) change in percentage points.</p>
+  <div class="table-wrap"><table class="sortable">
+    <thead><tr><th>clade</th><th>consistent direction</th><th>p (partial conjunction)</th><th>q</th><th>shared flow</th></tr></thead>
+    <tbody>
+    {% for r in shared.rows %}<tr>{% for x in r %}<td data-sort="{{ x.sort }}"{% if x.cls %} class="{{ x.cls }}"{% endif %}{% if x.title %} title="{{ x.title }}"{% endif %}>{{ x.text }}</td>{% endfor %}</tr>{% endfor %}
+    </tbody></table></div>
+  {% endif %}
+  <h3>Map of contrasts</h3>
+  <div class="plotly-box">{{ shared.nosology | safe }}</div>
+</section>
+{% endif %}
+
+<section id="methods">
+  <h2>Methods in brief</h2>
+  {% for head, text in methods %}
+  <h3>{{ head }}</h3>
+  <p>{{ text }}</p>
+  {% endfor %}
+  <h3>Settings of this run</h3>
+  <dl class="settings">
+  {% for k, v in settings %}<dt>{{ k }}</dt><dd>{{ v }}</dd>{% endfor %}
+  </dl>
+</section>
+
+<section id="limitations">
+  <h2>Limitations</h2>
+  <ul class="narrative">
+  {% for s in limitations %}<li>{{ s }}</li>{% endfor %}
+  </ul>
+</section>
+
+<section id="reproducibility">
+  <h2>Reproducibility</h2>
+  <p class="muted">The run manifest records software versions, the analysis specification, random seed and input file hashes.</p>
+  <details><summary>Show manifest.json</summary>
+  <pre>{{ manifest_json }}</pre>
+  </details>
+</section>
+<footer>Generated by MicroFlow {{ version }}. This file is self-contained and works offline.</footer>
+</main>
+</div>
+<script>
+(function () {
+  function key(cell) {
+    var s = cell.getAttribute('data-sort');
+    if (s === null || s === '') { s = cell.textContent.trim(); }
+    var n = parseFloat(s);
+    return (s !== '' && !isNaN(n) && /^[-+]?[0-9.]+(e[-+]?[0-9]+)?$/i.test(s)) ? {n: n} : {t: s.toLowerCase()};
+  }
+  document.querySelectorAll('table.sortable').forEach(function (table) {
+    var heads = table.tHead ? table.tHead.rows[0].cells : [];
+    Array.prototype.forEach.call(heads, function (th, i) {
+      th.addEventListener('click', function () {
+        var asc = th.getAttribute('data-order') !== 'asc';
+        Array.prototype.forEach.call(heads, function (h) { h.removeAttribute('data-order'); });
+        th.setAttribute('data-order', asc ? 'asc' : 'desc');
+        var body = table.tBodies[0];
+        var rows = Array.prototype.slice.call(body.rows);
+        rows.sort(function (a, b) {
+          var x = key(a.cells[i]), y = key(b.cells[i]), c;
+          if ('n' in x && 'n' in y) { c = x.n - y.n; }
+          else if ('n' in x) { c = -1; } else if ('n' in y) { c = 1; }
+          else { c = x.t < y.t ? -1 : (x.t > y.t ? 1 : 0); }
+          return asc ? c : -c;
+        });
+        rows.forEach(function (r) { body.appendChild(r); });
+      });
+    });
+  });
+})();
+</script>
+</body>
+</html>

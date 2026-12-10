@@ -2,7 +2,7 @@ MIT License
 
 
 
-Copyright (c) 2026 \[Copyright Holder]
+Copyright (c) 2026 Gerard HAN
 
 
 
