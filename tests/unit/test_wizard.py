@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import io
 from pathlib import Path
 
 import numpy as np
@@ -121,7 +122,7 @@ def test_interactive_wizard_scripted():
         asked.append((prompt, default))
         return next(v for k, v in answers.items() if prompt.startswith(k))
 
-    con = Console(file=open("/dev/null", "w"), width=100)
+    con = Console(file=io.StringIO(), width=100)
     spec = interactive_wizard(samples(), ask=ask, console=con)
     assert len(spec.contrasts) == 1
     c = spec.contrasts[0]

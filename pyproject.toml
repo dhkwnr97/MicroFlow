@@ -43,7 +43,7 @@ mcp = ["mcp>=1.8"]                      # MCP server for LLM clients
 llm = ["anthropic>=0.40"]               # optional Analyst narrative
 bench = ["scikit-learn>=1.4"]           # LOSO classifiers in benchmarks
 excel = ["openpyxl>=3.1"]               # read .xlsx profile / metadata tables
-dev = ["pytest>=8", "hypothesis>=6.100", "ruff>=0.6", "mypy>=1.10", "scikit-bio>=0.6", "statsmodels>=0.14"]   # statsmodels: reference implementations in tests/property
+dev = ["pytest>=8", "hypothesis>=6.100", "ruff>=0.6", "mypy>=1.10", "scikit-bio>=0.6", "statsmodels>=0.14", "openpyxl>=3.1"]   # statsmodels: reference implementations in tests/property; openpyxl: xlsx reader test
 
 [project.scripts]
 microflow = "microflow.cli.main:app"
