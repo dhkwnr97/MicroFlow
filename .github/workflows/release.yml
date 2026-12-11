@@ -2,6 +2,7 @@ name: release
 on:
   push:
     tags: ["v*"]
+  workflow_dispatch:
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -18,8 +19,12 @@ jobs:
           name: dist
           path: dist/
   publish:
-    # PyPI "trusted publishing": add this repository and workflow as a trusted publisher of the
-    # project on pypi.org once (no token is stored in the repository).
+    # PyPI "trusted publishing" (no token is stored in the repository). It runs only after the
+    # owner has added this repository and workflow (release.yml, environment "pypi") as a trusted
+    # publisher of microflow-bio on pypi.org and set the repository variable
+    # PYPI_TRUSTED_PUBLISHING=true (Settings > Secrets and variables > Actions > Variables).
+    # Without it the workflow only builds and checks the distributions.
+    if: vars.PYPI_TRUSTED_PUBLISHING == 'true'
     needs: build
     runs-on: ubuntu-latest
     environment: pypi
@@ -31,3 +36,5 @@ jobs:
           name: dist
           path: dist/
       - uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          skip-existing: true   # a release uploaded by hand is not an error

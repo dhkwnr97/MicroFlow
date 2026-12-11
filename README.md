@@ -11,7 +11,8 @@ not have seen.**
 [![License: MIT](https://img.shields.io/badge/code-MIT-green)](LICENSE.md)
 [![Atlas: ODbL](https://img.shields.io/badge/atlas-ODbL--1.0-orange)](#the-reference-atlas)
 [![Tests](https://img.shields.io/badge/tests-183%20passing-brightgreen)](#validation)
-[![Version](https://img.shields.io/badge/version-2.1.0-blue)](CHANGELOG.md)
+[![PyPI](https://img.shields.io/pypi/v/microflow-bio)](https://pypi.org/project/microflow-bio/)
+[![Open in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/dhkwnr97/MicroFlow/blob/main/notebooks/MicroFlow_Colab.ipynb)
 
 </div>
 
@@ -54,7 +55,7 @@ average? How big is each change, with its uncertainty? What was too small for th
 Does the pattern resemble known diseases?
 
 No programming is needed. MicroFlow runs on a laptop (Linux, or Windows through WSL2) or in the
-browser with the [Google Colab notebook](notebooks/MicroFlow_Colab.ipynb).
+browser with the [Google Colab notebook](https://colab.research.google.com/github/dhkwnr97/MicroFlow/blob/main/notebooks/MicroFlow_Colab.ipynb).
 
 ---
 
@@ -75,9 +76,9 @@ browser with the [Google Colab notebook](notebooks/MicroFlow_Colab.ipynb).
 ## Try it in three commands
 
 ```bash
-# 1. get MicroFlow and install it (Linux or WSL2, Python >= 3.11; see "Install" for details)
-git clone -b version2 https://github.com/dhkwnr97/MicroFlow.git && cd MicroFlow
-uv venv -p 3.12 && source .venv/bin/activate && uv pip install .
+# 1. install (Linux or WSL2, Python >= 3.11; see "Install" for details) and get the example files
+uv venv -p 3.12 && source .venv/bin/activate && uv pip install microflow-bio
+git clone https://github.com/dhkwnr97/MicroFlow.git && cd MicroFlow
 
 # 2. download the public reference once (GTDB r226 tree and names, about 300 MB)
 export MICROFLOW_DATA=~/microflow_data   # one place for the reference, whatever folder you work in
@@ -91,7 +92,7 @@ microflow analyze examples/toy/profiles_metaphlan4_merged.tsv \
 Open `runs/toy/report.html` in a browser. In the simulation, five periodontal genera were made six
 times more abundant in "CRC" samples and three butyrate producers were halved; the report finds
 exactly those five genera, and it ignores a *Prevotella* excess that was planted in one study only
-(a batch effect). What you should see, number by number: [`examples/README.md`](examples/README.md).
+(a batch effect). What you should see, number by number: [`examples/README.md`](https://github.com/dhkwnr97/MicroFlow/blob/main/examples/README.md).
 
 ---
 
@@ -106,7 +107,7 @@ flowchart LR
 
 | Where | How |
 |---|---|
-| **Browser, no installation** | open [`notebooks/MicroFlow_Colab.ipynb`](notebooks/MicroFlow_Colab.ipynb) in Google Colab and run the cells top to bottom |
+| **Browser, no installation** | [open the notebook in Google Colab](https://colab.research.google.com/github/dhkwnr97/MicroFlow/blob/main/notebooks/MicroFlow_Colab.ipynb) and run the cells top to bottom |
 | **Linux (Ubuntu 22.04 / 24.04)** | the commands below |
 | **Windows** | through WSL2 (Ubuntu inside Windows), five steps below, then the same commands |
 | macOS | likely to work with the same commands, but not tested |
@@ -129,8 +130,8 @@ flowchart LR
 
 ```bash
 uv venv -p 3.12 && source .venv/bin/activate          # an isolated Python environment
-uv pip install "microflow-bio @ git+https://github.com/dhkwnr97/MicroFlow.git@version2"
-# once released on PyPI:  uv pip install microflow-bio
+uv pip install microflow-bio                          # the latest release from PyPI
+# or the newest code on GitHub:  uv pip install "microflow-bio @ git+https://github.com/dhkwnr97/MicroFlow.git"
 
 # where the reference data live; add this line to ~/.bashrc so that every new terminal knows it
 export MICROFLOW_DATA=~/microflow_data
@@ -145,8 +146,8 @@ microflow setup            # once: GTDB r226 trees, species clusters, MetaPhlAn 
 microflow setup --atlas    # optional: the reference disease atlas (about 4 MB)
 ```
 
-While the repository is private, installing from GitHub needs read access to it (log in once with
-`gh auth login`, or use a personal access token). No GPU, no R and no API key are needed.
+The package is called `microflow-bio` on PyPI; the command it installs is `microflow`. No GPU, no R
+and no API key are needed.
 `microflow setup` stores the reference in the folder named by `$MICROFLOW_DATA` (default:
 `./microflow_data` of the folder you run it from), never overwrites existing files, and can skip the
 NCBI metadata (`--no-ncbi`, 236 MB) if you only use MetaPhlAn 4 or GTDB-named tables. Without internet
@@ -307,7 +308,7 @@ at the deepest rank that is a real taxon, usually the family. Values are never c
 
 ### Everything else: `llm_kit/`
 
-For tables that neither route reads, [`llm_kit/`](llm_kit/) holds four instruction files (context,
+For tables that neither route reads, [`llm_kit/`](https://github.com/dhkwnr97/MicroFlow/tree/main/llm_kit/) holds four instruction files (context,
 rules, step-by-step procedure, check loop) to drag into ChatGPT, Claude or Gemini together with your
 table. The assistant proposes GTDB names under strict rules (never invent a name, never change a
 number); `microflow names check converted.tsv` then verifies every name against GTDB r226, and the
@@ -424,8 +425,8 @@ No. Only the optional LLM explanation (`[llm]` extra) needs an Anthropic API key
 ## Inside the box (optional reading)
 
 This section is for readers who want to know how each number is produced and why it can be trusted.
-Every formula, null hypothesis and guarantee is written out in [`docs/v2/METHODS.md`](docs/v2/METHODS.md)
-and matched to a function and a test; the last logic review is [`docs/v2/FINAL_REVIEW.md`](docs/v2/FINAL_REVIEW.md).
+Every formula, null hypothesis and guarantee is written out in [`docs/v2/METHODS.md`](https://github.com/dhkwnr97/MicroFlow/blob/main/docs/v2/METHODS.md)
+and matched to a function and a test; the last logic review is [`docs/v2/FINAL_REVIEW.md`](https://github.com/dhkwnr97/MicroFlow/blob/main/docs/v2/FINAL_REVIEW.md).
 
 ### Architecture: a deterministic core with optional interfaces
 
@@ -639,12 +640,14 @@ MetaPhlAn 4 profiles placed on GTDB r226). Version 2.1 uses all eligible studies
 lists how many studies each entry rests on, warns below four (HIV), refuses to interpret a similarity
 when your own data show no overall difference, and reports how many of your samples are also atlas
 samples (a circular comparison). Under no true association it reported a spurious match in 4.5 % of
-600 tests on held-out real data ([details](docs/v2/validation/ATLAS_NULL_CALIBRATION.md)). The
+600 tests on held-out real data ([details](https://github.com/dhkwnr97/MicroFlow/blob/main/docs/v2/validation/ATLAS_NULL_CALIBRATION.md)). The
 discovery-half atlas of version 2.0 (`atlas_discovery_v2.0`), used by the pre-specified held-out
-analysis, remains available through `MICROFLOW_ATLAS_URL`, `MICROFLOW_ATLAS_SHA256` and
-`MICROFLOW_ATLAS_NAME`. To rebuild the atlas from the Metalog downloads, run
+analysis, is attached to the same release; to use it, set
+`MICROFLOW_ATLAS_URL=https://github.com/dhkwnr97/MicroFlow/releases/download/v2.1.0/microflow_atlas_discovery_v2.0.tar.gz`,
+`MICROFLOW_ATLAS_SHA256=15fc159252bf9813bd5aa71fa08e9ae748e5e584da847b76033ccf072240109a` and
+`MICROFLOW_ATLAS_NAME=atlas_discovery_v2.0` before `microflow setup --atlas`. To rebuild the atlas from the Metalog downloads, run
 `scripts/data/02_ingest_metalog.py` and `scripts/analysis/30_atlas.py --half all`
-(files: [`docs/v2/INPUT_SPEC_v2.md`](docs/v2/INPUT_SPEC_v2.md), rule R-8). Atlas files carry the
+(files: [`docs/v2/INPUT_SPEC_v2.md`](https://github.com/dhkwnr97/MicroFlow/blob/main/docs/v2/INPUT_SPEC_v2.md), rule R-8). Atlas files carry the
 ODbL-1.0 licence of Metalog.
 
 ---
@@ -656,10 +659,10 @@ ODbL-1.0 licence of Metalog.
 | Unit and property tests | 183 tests: exact identities (weighted UniFrac = $W_1$ = the transport linear programme; mass conservation; the CMH identity) and agreement with reference implementations (statsmodels OLS with HC3, SciPy's Brunner–Munzel statistic, BH and BY, the official `biom-format` writer) |
 | Mean tests | type I error 0.044–0.062 at the 5 % level with up to 8 covariates per study and unequal group variances |
 | Rank tests | 0.055 at the 5 % level with a four-fold difference in spread and 15 vs 60 samples |
-| Independent statistical review | two rounds by a reviewer who had not written the code; 2 critical, 5 major and 9 minor issues, all fixed ([METHODS §12–13](docs/v2/METHODS.md)) |
-| Blinded end-to-end runs (3 rounds, 22 coded public datasets) | none of the 11 label-permuted datasets gave a signal, at the 1 % or the 5 % level (an implementation check: a correct permutation test rarely fires on permuted labels); no case group was ever named wrongly; every true dataset with at least 50 samples per group was detected (4 of 4); of the 7 smaller ones (21–42 per group), 2 were detected at the 5 % level, 2 were missed narrowly (p = 0.054 and 0.060) and 3 showed no signal ([results](docs/v2/validation/BLIND_RESULTS.md)) |
-| Held-out analysis, internally pre-specified (hash-locked, not externally registered) | the periodontal module rose in colorectal cancer in the held-out studies ($t=4.50$, 1,039 samples, 6 studies); clade coherence held in 5 of 7 diseases ([results](docs/v2/prereg/CONFIRMATORY_RESULTS.md)) |
-| Batches on real profiles (semi-synthetic) | study-confounded labels: 0/30 false signals with study strata, 29/30 when studies were pooled; a trace contaminant was flagged in 30/30 replicates with no other branch flagged ([details](docs/v2/validation/PAPER_ANALYSES_v2.1.md)) |
+| Independent statistical review | two rounds by a reviewer who had not written the code; 2 critical, 5 major and 9 minor issues, all fixed ([METHODS §12–13](https://github.com/dhkwnr97/MicroFlow/blob/main/docs/v2/METHODS.md)) |
+| Blinded end-to-end runs (3 rounds, 22 coded public datasets) | none of the 11 label-permuted datasets gave a signal, at the 1 % or the 5 % level (an implementation check: a correct permutation test rarely fires on permuted labels); no case group was ever named wrongly; every true dataset with at least 50 samples per group was detected (4 of 4); of the 7 smaller ones (21–42 per group), 2 were detected at the 5 % level, 2 were missed narrowly (p = 0.054 and 0.060) and 3 showed no signal ([results](https://github.com/dhkwnr97/MicroFlow/blob/main/docs/v2/validation/BLIND_RESULTS.md)) |
+| Held-out analysis, internally pre-specified (hash-locked, not externally registered) | the periodontal module rose in colorectal cancer in the held-out studies ($t=4.50$, 1,039 samples, 6 studies); clade coherence held in 5 of 7 diseases ([results](https://github.com/dhkwnr97/MicroFlow/blob/main/docs/v2/prereg/CONFIRMATORY_RESULTS.md)) |
+| Batches on real profiles (semi-synthetic) | study-confounded labels: 0/30 false signals with study strata, 29/30 when studies were pooled; a trace contaminant was flagged in 30/30 replicates with no other branch flagged ([details](https://github.com/dhkwnr97/MicroFlow/blob/main/docs/v2/validation/PAPER_ANALYSES_v2.1.md)) |
 | Atlas comparison under no association | spurious match in 27 of 600 tests (4.5 %, 95 % CI 3.0–6.5 %) |
 
 ---
@@ -679,7 +682,7 @@ ODbL-1.0 licence of Metalog.
 * **Atlas.** The HIV entry rests on three studies and shows no overall difference; several public
   cohorts share samples with Metalog, so agreement with them tests robustness, not replication.
 
-The full list: [`docs/v2/FINAL_REVIEW.md`](docs/v2/FINAL_REVIEW.md#4-limitations-that-remain).
+The full list: [`docs/v2/FINAL_REVIEW.md`](https://github.com/dhkwnr97/MicroFlow/blob/main/docs/v2/FINAL_REVIEW.md#4-limitations-that-remain).
 
 ---
 
@@ -734,6 +737,16 @@ write.csv(md, "crc_samples.csv", row.names = FALSE)
 Then: `microflow wizard crc_profiles.tsv --metadata crc_samples.csv --out crc_design.toml` (group
 `study_condition`, stratum `study_name`) and `microflow analyze ...` as above.
 
+### Development install
+
+```bash
+git clone https://github.com/dhkwnr97/MicroFlow.git && cd MicroFlow
+uv venv -p 3.12 && source .venv/bin/activate && uv pip install -e ".[dev,mcp,formats]"
+pytest -q -m "not data" && ruff check src tests scripts
+```
+
+Releases are tagged `vX.Y.Z` on `main`; the 1.x line is kept on the `v1` branch.
+
 ### Project layout
 
 | Path | Role |
@@ -757,5 +770,5 @@ tree-Wasserstein framework ([Evans & Matsen 2012](https://doi.org/10.1111/j.1467
 
 ## License
 
-Code: MIT ([LICENSE.md](LICENSE.md)). Atlas data: ODbL-1.0. Reference data downloaded by
-`microflow setup` keep their original licences. Changes between versions: [CHANGELOG.md](CHANGELOG.md).
+Code: MIT ([LICENSE.md](https://github.com/dhkwnr97/MicroFlow/blob/main/LICENSE.md)). Atlas data: ODbL-1.0. Reference data downloaded by
+`microflow setup` keep their original licences. Changes between versions: [CHANGELOG.md](https://github.com/dhkwnr97/MicroFlow/blob/main/CHANGELOG.md).

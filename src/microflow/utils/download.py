@@ -28,7 +28,8 @@ METAPHLAN_BASE = "https://raw.githubusercontent.com/biobakery/MetaPhlAn/master/m
 
 # The reference atlas is published as a release asset (ODbL-1.0, derived from Metalog).
 # 2.1: built from all eligible Metalog studies.  The discovery-half atlas of 2.0 (the record of the
-# pre-specified analysis) stays available: MICROFLOW_ATLAS_URL=<v2.0.0 asset URL>,
+# pre-specified analysis) is attached to the same release; select it with
+# MICROFLOW_ATLAS_URL=.../releases/download/v2.1.0/microflow_atlas_discovery_v2.0.tar.gz,
 # MICROFLOW_ATLAS_SHA256=15fc159252bf9813bd5aa71fa08e9ae748e5e584da847b76033ccf072240109a,
 # MICROFLOW_ATLAS_NAME=atlas_discovery_v2.0.
 ATLAS_NAME = "atlas_all_v2.1"

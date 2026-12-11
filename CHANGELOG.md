@@ -38,6 +38,15 @@
 * Calibration of `atlas compare` under the global null measured on held-out real data
   (docs/v2/validation/ATLAS_NULL_CALIBRATION.md).
 
+### Distribution
+
+* Published on PyPI as `microflow-bio` (`pip install microflow-bio`; the command is `microflow`). The
+  repository is public; `main` holds the latest release and the 1.x line is kept on the `v1` branch.
+* The release workflow builds and checks the distributions on every `v*` tag and publishes to PyPI
+  through trusted publishing once it is enabled (repository variable `PYPI_TRUSTED_PUBLISHING`).
+* The v2.1.0 GitHub release carries both atlases (`atlas_all_v2.1`, `atlas_discovery_v2.0`), the wheel
+  and the source distribution, with SHA-256 checksums.
+
 ### Usability and documentation
 
 * Google Colab notebook (`notebooks/MicroFlow_Colab.ipynb`).

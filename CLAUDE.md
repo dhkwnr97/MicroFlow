@@ -41,6 +41,9 @@ Methods reference: `docs/v2/METHODS.md`. Plan: `docs/v2/MICROFLOW_V2_PRD.md`. In
 - Fast tests: `uv run pytest -q -m "not data"`; data tests: `uv run pytest -q -m data`
 - Lint: `uv run ruff check src tests`
 - CLI: `microflow --help`
+- Releases: bump `version` in `pyproject.toml` and `src/microflow/version.py`, update `CHANGELOG.md`,
+  tag `vX.Y.Z` on `main` (the release workflow builds; PyPI publishing needs trusted publishing or a
+  manual `twine upload`). `main` = latest release; `v1` = the 1.x line. PyPI name: `microflow-bio`.
 
 ## Rules (not suggestions)
 1. **Statistics are fixed by `docs/v2/METHODS.md`.** Any change to an estimator, null or correction

@@ -14,7 +14,8 @@ keywords = ["microbiome", "metagenomics", "phylogenetics", "optimal-transport", 
 classifiers = [
     "Development Status :: 4 - Beta",
     "Intended Audience :: Science/Research",
-    "Operating System :: OS Independent",
+    "Operating System :: POSIX :: Linux",
+    "Environment :: Console",
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
     "Programming Language :: Python :: 3.13",
@@ -51,6 +52,10 @@ microflow = "microflow.cli.main:app"
 
 [project.urls]
 Homepage = "https://github.com/dhkwnr97/MicroFlow"
+Documentation = "https://github.com/dhkwnr97/MicroFlow#readme"
+Changelog = "https://github.com/dhkwnr97/MicroFlow/blob/main/CHANGELOG.md"
+Issues = "https://github.com/dhkwnr97/MicroFlow/issues"
+Colab = "https://colab.research.google.com/github/dhkwnr97/MicroFlow/blob/main/notebooks/MicroFlow_Colab.ipynb"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/microflow"]
