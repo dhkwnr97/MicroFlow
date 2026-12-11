@@ -21,7 +21,13 @@ from pathlib import Path
 import pandas as pd
 
 HERE = Path(__file__).resolve().parent
-PERIODONTAL = {"g__Fusobacterium", "g__Gemella", "g__Parvimonas", "g__Peptostreptococcus", "g__Porphyromonas"}
+PERIODONTAL = {
+    "g__Fusobacterium",
+    "g__Gemella",
+    "g__Parvimonas",
+    "g__Peptostreptococcus",
+    "g__Porphyromonas",
+}
 BUTYRATE = ("g__Faecalibacterium", "g__Roseburia", "g__Agathobacter")
 EXAMPLES = {
     # name: (input, extra conversion step, sample sheet / design folder)
@@ -34,7 +40,9 @@ EXAMPLES = {
 def microflow(*args: str) -> subprocess.CompletedProcess:
     exe = shutil.which("microflow")
     if exe is None:
-        sys.exit("The 'microflow' command was not found: install MicroFlow first (pip install microflow-bio).")
+        sys.exit(
+            "The 'microflow' command was not found: install MicroFlow first (pip install microflow-bio)."
+        )
     return subprocess.run([exe, *args], capture_output=True, text=True)
 
 
@@ -49,8 +57,11 @@ def compare_expected(name: str, taxa: pd.DataFrame) -> tuple[str, bool, str]:
     common = ref.index.intersection(got.index)
     dmax = float((ref[common] - got[common]).abs().max()) if len(common) else 0.0
     ok = not missing and not extra and dmax < 1e-4
-    return ("selected clades and effect sizes match examples/expected", ok,
-            f"{len(got)} clades, {len(missing)} missing, {len(extra)} extra, max |diff| {dmax:.1e}")
+    return (
+        "selected clades and effect sizes match examples/expected",
+        ok,
+        f"{len(got)} clades, {len(missing)} missing, {len(extra)} extra, max |diff| {dmax:.1e}",
+    )
 
 
 def checks(run: Path, name: str) -> list[tuple[str, bool, str]]:
@@ -63,15 +74,43 @@ def checks(run: Path, name: str) -> list[tuple[str, bool, str]]:
     net = taxa.set_index("taxon")["net_mass_change"]
     out = [
         ("120 samples analysed", s["n_samples"] == 120, str(s["n_samples"])),
-        ("overall difference found (combined p <= 0.01)", s["p_omnibus_combined"] <= 0.01, str(s["p_omnibus_combined"])),
-        ("genera selected as higher in CRC = the 5 planted periodontal genera", up == PERIODONTAL, ", ".join(sorted(up))),
-        ("butyrate producers lower in CRC", all(net.get(g, 0) < 0 for g in BUTYRATE), ", ".join(f"{g} {net.get(g, float('nan')):+.4f}" for g in BUTYRATE)),
+        (
+            "overall difference found (combined p <= 0.01)",
+            s["p_omnibus_combined"] <= 0.01,
+            str(s["p_omnibus_combined"]),
+        ),
+        (
+            "genera selected as higher in CRC = the 5 planted periodontal genera",
+            up == PERIODONTAL,
+            ", ".join(sorted(up)),
+        ),
+        (
+            "butyrate producers lower in CRC",
+            all(net.get(g, 0) < 0 for g in BUTYRATE),
+            ", ".join(f"{g} {net.get(g, float('nan')):+.4f}" for g in BUTYRATE),
+        ),
         ("Prevotella (batch in one study only) not called higher", "g__Prevotella" not in up, ""),
-        ("periodontal module clearly higher (t > 20)", mods.loc["oral_periodontal", "t"] > 20, f"t = {mods.loc['oral_periodontal', 't']:.1f}"),
-        ("no dispersion warning (ratio 0.5-2)", 0.5 < s["dispersion_ratio_case_vs_control"] < 2, f"{s['dispersion_ratio_case_vs_control']:.2f}"),
-        ("no technical-signal flags", s.get("n_possible_technical", 0) == 0, str(s.get("n_possible_technical"))),
+        (
+            "periodontal module clearly higher (t > 20)",
+            mods.loc["oral_periodontal", "t"] > 20,
+            f"t = {mods.loc['oral_periodontal', 't']:.1f}",
+        ),
+        (
+            "no dispersion warning (ratio 0.5-2)",
+            0.5 < s["dispersion_ratio_case_vs_control"] < 2,
+            f"{s['dispersion_ratio_case_vs_control']:.2f}",
+        ),
+        (
+            "no technical-signal flags",
+            s.get("n_possible_technical", 0) == 0,
+            str(s.get("n_possible_technical")),
+        ),
         compare_expected(name, taxa),
-        ("report written", (run / "report.html").stat().st_size > 100_000, f"{(run / 'report.html').stat().st_size // 1000} kB"),
+        (
+            "report written",
+            (run / "report.html").stat().st_size > 100_000,
+            f"{(run / 'report.html').stat().st_size // 1000} kB",
+        ),
     ]
     return out
 
@@ -99,8 +138,16 @@ def main() -> None:
             profile = conv
         run = out / name
         shutil.rmtree(run, ignore_errors=True)
-        r = microflow("analyze", str(profile), "--metadata", str(HERE / folder / "samples.csv"),
-                      "--design", str(HERE / folder / "design.toml"), "--out", str(run))
+        r = microflow(
+            "analyze",
+            str(profile),
+            "--metadata",
+            str(HERE / folder / "samples.csv"),
+            "--design",
+            str(HERE / folder / "design.toml"),
+            "--out",
+            str(run),
+        )
         if r.returncode != 0:
             print("  FAIL  microflow analyze\n", r.stdout[-2000:], r.stderr[-2000:])
             failed += 1

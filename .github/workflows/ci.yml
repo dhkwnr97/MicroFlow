@@ -19,8 +19,8 @@ jobs:
           python-version: ${{ matrix.python }}
       - run: python -m pip install --upgrade pip
       - run: pip install -e ".[dev,mcp]"
-      - run: ruff check src tests scripts
-      - run: ruff format --check src tests scripts
+      - run: ruff check src tests scripts examples
+      - run: ruff format --check src tests scripts examples
       - run: pytest -q -m "not data"
       - name: Install the built wheel in a clean environment
         run: |
