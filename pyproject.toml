@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "microflow-bio"            # "microflow" on PyPI is an unrelated project; import name and CLI stay `microflow`
-version = "2.1.0"
+version = "2.1.1"
 description = "Phylogenetic transport analysis of microbiome profiles: exact tree-Wasserstein flows, cross-contrast consensus decomposition, calibrated inference, and a public reference atlas, usable without programming."
 readme = "README.md"
 requires-python = ">=3.11"

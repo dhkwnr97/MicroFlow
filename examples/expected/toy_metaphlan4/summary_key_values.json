@@ -1,0 +1,15 @@
+{
+ "microflow_version": "2.1.1",
+ "contrast": "CRC vs control",
+ "n_samples": 120,
+ "p_omnibus": 0.001,
+ "p_omnibus_rank": 0.001,
+ "p_omnibus_combined": 0.002,
+ "alpha": 0.05,
+ "fdr": 0.05,
+ "n_edges_q05": 173,
+ "n_edges_q05_rank": 144,
+ "n_taxa_treebh": 125,
+ "dispersion_ratio_case_vs_control": 0.9421775088347529,
+ "n_possible_technical": 0
+}

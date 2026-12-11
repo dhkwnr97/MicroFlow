@@ -47,3 +47,6 @@ CLAUDE.local.md
 legacy/
 # v1 working notes and logs (budget ledger, needs_check queue)
 intfiles/
+
+# output of examples/check_examples.py --keep
+examples_check/

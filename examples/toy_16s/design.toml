@@ -1,0 +1,11 @@
+# Toy design: CRC vs control within two studies (16S-style version of the toy data, see ../README.md)
+permutations = 999
+
+[[contrasts]]
+name = "CRC vs control"
+variable = "disease"
+kind = "binary"
+case_values = ["CRC"]
+control_values = ["control"]
+stratum = "study"
+covariates = []

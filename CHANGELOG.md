@@ -1,5 +1,15 @@
 # Changelog
 
+## 2.1.1 (2026-12-11)
+
+* `examples/toy_16s/`: the toy dataset as a 16S study (ASV table + SILVA 138 taxonomy) for
+  `microflow convert`.
+* `examples/check_examples.py` runs the three bundled examples and checks them, including against the
+  reference outputs in `examples/expected/` (written by `scripts/validation/make_example_expected.py`).
+* `microflow convert`: a genus whose NCBI → GTDB genome vote stops above genus rank (GTDB split the
+  genus, e.g. *Roseburia*) is kept as the GTDB genus of the same name when there is one, instead of
+  being placed at its family.
+
 ## 2.1.0 (2026-12-10)
 
 ### Statistics (docs/v2/METHODS.md §4.4a, §4.6, §4.7, §12 rows 23-27)

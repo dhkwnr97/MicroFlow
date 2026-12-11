@@ -94,6 +94,10 @@ times more abundant in "CRC" samples and three butyrate producers were halved; t
 exactly those five genera, and it ignores a *Prevotella* excess that was planted in one study only
 (a batch effect). What you should see, number by number: [`examples/README.md`](https://github.com/dhkwnr97/MicroFlow/blob/main/examples/README.md).
 
+To check that everything works on your machine, run `python examples/check_examples.py`: it runs the
+three bundled examples (MetaPhlAn 4, GTDB lineages, and a 16S ASV table with SILVA names), compares
+the results with the reference outputs in `examples/expected/`, and ends with `All checks passed.`
+
 ---
 
 ## Use it on your own data
@@ -663,6 +667,7 @@ ODbL-1.0 licence of Metalog.
 | Blinded end-to-end runs (3 rounds, 22 coded public datasets) | none of the 11 label-permuted datasets gave a signal, at the 1 % or the 5 % level (an implementation check: a correct permutation test rarely fires on permuted labels); no case group was ever named wrongly; every true dataset with at least 50 samples per group was detected (4 of 4); of the 7 smaller ones (21–42 per group), 2 were detected at the 5 % level, 2 were missed narrowly (p = 0.054 and 0.060) and 3 showed no signal ([results](https://github.com/dhkwnr97/MicroFlow/blob/main/docs/v2/validation/BLIND_RESULTS.md)) |
 | Held-out analysis, internally pre-specified (hash-locked, not externally registered) | the periodontal module rose in colorectal cancer in the held-out studies ($t=4.50$, 1,039 samples, 6 studies); clade coherence held in 5 of 7 diseases ([results](https://github.com/dhkwnr97/MicroFlow/blob/main/docs/v2/prereg/CONFIRMATORY_RESULTS.md)) |
 | Batches on real profiles (semi-synthetic) | study-confounded labels: 0/30 false signals with study strata, 29/30 when studies were pooled; a trace contaminant was flagged in 30/30 replicates with no other branch flagged ([details](https://github.com/dhkwnr97/MicroFlow/blob/main/docs/v2/validation/PAPER_ANALYSES_v2.1.md)) |
+| Bundled examples (`examples/check_examples.py`) | three input formats give the planted answer and match the 2.1.1 reference outputs to within $10^{-4}$ |
 | Atlas comparison under no association | spurious match in 27 of 600 tests (4.5 %, 95 % CI 3.0–6.5 %) |
 
 ---

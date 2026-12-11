@@ -1,8 +1,64 @@
 # Examples
 
 `toy/` holds a small **simulated** case-control dataset (120 samples, two studies, 129 real GTDB r226
-species with their MetaPhlAn 4 SGB identifiers) in two input formats, so that you can try MicroFlow in
-a minute and know what the answer should be.
+species with their MetaPhlAn 4 SGB identifiers) in two input formats, and `toy_16s/` holds the same
+samples as a 16S amplicon study (ASV table + SILVA 138 taxonomy), so that you can try MicroFlow in a
+minute and know what the answer should be.
+
+## Check your installation in one command
+
+```bash
+python examples/check_examples.py          # about 1-2 minutes; needs `microflow setup` once
+```
+
+It needs MicroFlow 2.1.1 or later (`pip install -U microflow-bio`). It converts the 16S example, runs all three examples and prints `PASS` or `FAIL` for each check:
+the 120 samples are read, an overall difference is found, the genera called higher in CRC are exactly
+the five planted ones, the butyrate producers are lower, the *Prevotella* batch is ignored, no warning
+is raised, the report is written, and **the selected clades and their effect sizes match the
+reference outputs in `expected/`** (to within $10^{-4}$). It ends with `All checks passed.` and exit
+status 0, or with the number of failed checks and exit status 1. Add `--keep` to keep the run folders
+(`examples_check/<example>/report.html`).
+
+| Example | Input | Extra step |
+|---|---|---|
+| `toy_metaphlan4` | `toy/profiles_metaphlan4_merged.tsv` | none |
+| `toy_gtdb_lineages` | `toy/profiles_gtdb_lineages.tsv` | none |
+| `toy_16s_silva` | `toy_16s/asv_table.tsv` + `toy_16s/taxonomy.tsv` | `microflow convert` (SILVA names → GTDB r226) |
+
+### Reference outputs (`expected/`)
+
+Written from version 2.1.1 with the default seed by `scripts/validation/make_example_expected.py`;
+identical on the developers' Ubuntu 24.04 and WSL2 machines.
+
+| File | Content |
+|---|---|
+| `expected/<example>/summary_key_values.json` | sample count, mean / rank / combined omnibus p, `alpha`, `fdr`, number of significant edges, TreeBH clade count, dispersion ratio, technical-signal flags |
+| `expected/<example>/taxa_selected_treebh.tsv` | every clade selected by TreeBH: rank, net change in relative mass, 95 % CI, p, number of tips |
+| `expected/<example>/modules.tsv` | the functional modules: net influx, CI, $t$, p, rank $z$ and relative effect |
+| `expected/toy_16s_silva/conversion_report.tsv` | what `microflow convert` did with each of the 56 ASVs |
+
+Permutation p-values are exact for a given seed, so with the same version they should match exactly;
+a different seed or number of permutations changes p in the third decimal but not the selected genera.
+
+### The 16S example
+
+`toy_16s/` is the toy dataset written as a 16S study: species were summed to genera, the GTDB names
+were turned into SILVA 138 names (*Firmicutes* for Bacillota, *Proteobacteria* for Pseudomonadota,
+GTDB suffixes such as `_A` removed), counts were drawn at 20,000 reads per sample, and each genus was
+split into one to three ASVs. Two ASVs carry typical SILVA placeholders (`g__uncultured`,
+`g__Lachnospiraceae_NK4A136_group`), which `microflow convert` places at the deepest name GTDB knows.
+
+```bash
+microflow convert examples/toy_16s/asv_table.tsv --taxonomy examples/toy_16s/taxonomy.tsv \
+    -o runs/toy16s_profiles.tsv
+microflow analyze runs/toy16s_profiles.tsv --metadata examples/toy_16s/samples.csv \
+    --design examples/toy_16s/design.toml --out runs/toy16s
+```
+
+Genus-level input gives fewer branches (70 TreeBH clades instead of 125), but the same answer: the five
+periodontal genera higher in CRC, the butyrate producers lower, *Prevotella* not higher.
+
+## The shotgun example in detail
 
 | File | Content |
 |---|---|

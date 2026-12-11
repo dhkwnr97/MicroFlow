@@ -24,9 +24,10 @@ tree:
   strings ``d__...;p__...;...;s__Genus species``;
 * taxonomies with NCBI-style names (SILVA, Greengenes 13_8, RDP, DADA2 with SILVA/RDP training
   sets, Kraken 2 / Bracken) become lineage strings too, but their genus and species names are
-  translated to GTDB through the genome-based NCBI -> GTDB crosswalk when it is available
-  (``microflow setup`` with the default ``--ncbi``); otherwise the names are matched to GTDB names
-  directly, which is approximate for genera that GTDB splits or renames (e.g. *Prevotella*).
+  translated to GTDB: species through the genome-based NCBI -> GTDB crosswalk (``microflow setup``
+  with the default ``--ncbi``), genera through the crosswalk too, except that a genus whose vote stops above genus rank (GTDB
+  split it) is kept as the GTDB genus of the same name when there is one; without the crosswalk all
+  names are matched to GTDB names directly.
 
 Uninformative names are removed so that a feature is placed at its deepest *meaningful* rank:
 "uncultured", "metagenome", "unidentified", "Incertae Sedis", SILVA informal groups
@@ -242,7 +243,11 @@ class _Translator:
             gn = names[5][3:].replace("_", " ") if names[5] else ""
             key = normalize_name(gn) if gn else ""
             if key and key in genus_m and genus_m[key][0]:
-                return parse_lineage(genus_m[key][0]), "ncbi_genus_name_vote"
+                voted = parse_lineage(genus_m[key][0])
+                # when GTDB split the NCBI genus the vote can stop above genus (e.g. Roseburia ->
+                # Lachnospiraceae); if GTDB keeps a genus of the same name, use it instead
+                if voted[5] or not self._known(names[5]):
+                    return voted, "ncbi_genus_name_vote"
         if self.ref is None:
             return names, "names"
         # deepest name that exists in GTDB; deeper names that do not exist are dropped
