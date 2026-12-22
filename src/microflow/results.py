@@ -89,6 +89,16 @@ def save_run(
         ca.taxa.to_parquet(d / "taxa.parquet")
         ca.modules.to_parquet(d / "modules.parquet")
         ca.strata.to_parquet(d / "strata.parquet")
+        if "prediction_scale" not in ca.summary:
+            (d / "prediction.parquet").unlink(missing_ok=True)
+        if not ca.summary.get("allocation"):
+            (d / "allocation.parquet").unlink(missing_ok=True)
+        if ca.summary.get("allocation"):
+            pd.DataFrame(ca.summary["allocation"]).to_parquet(d / "allocation.parquet", index=False)
+        if "prediction_scale" in ca.summary:
+            pd.DataFrame(
+                {"edge": flows["edge"], "predicted_flow": ca.flow * ca.summary["prediction_scale"]}
+            ).to_parquet(d / "prediction.parquet", index=False)
         summaries[name] = {**ca.summary, "depth_profile": ca.depth, "slug": slug(name)}
     flows.to_parquet(run_dir / "flows.parquet")
     if "g_lp" in multi.shared_edges:

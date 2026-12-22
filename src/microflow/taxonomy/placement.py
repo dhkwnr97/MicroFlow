@@ -15,7 +15,7 @@ summed into one analysis tip.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 import numpy as np
 import pandas as pd
@@ -38,6 +38,7 @@ class Placement:
     tree: Tree
     tip_lineage: np.ndarray
     reference_release: str
+    genus_candidates: dict[int, set[str]] = field(default_factory=dict)
 
     @property
     def tip_names(self) -> np.ndarray:
@@ -146,4 +147,11 @@ def build_analysis_tree(ref: GTDBReference, tab: pd.DataFrame) -> Placement:
             src = ref_lin if ref_lin is not None else lin
             tip_lin[label] = [src[i] if i <= k else "" for i in range(7)]
     tip_lineage = np.array([tip_lin[str(n)] for n in tree.tip_names], dtype=object)
-    return Placement(tab, tree, tip_lineage, ref.release)
+    candidates = {}
+    for i, lin in enumerate(tip_lineage):
+        if lin[5]:
+            continue
+        taxon = next((name for name in reversed(lin[:5]) if name), None)
+        if taxon:
+            candidates[i] = {acc2lin[str(T.name[v])][5] for v in ref.taxon_leaves(taxon)}
+    return Placement(tab, tree, tip_lineage, ref.release, candidates)

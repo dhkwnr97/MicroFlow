@@ -10,7 +10,7 @@ not have seen.**
 [![Platform](https://img.shields.io/badge/platform-Linux%20%7C%20Windows%20(WSL2)%20%7C%20Colab-lightgrey)](#1-install)
 [![License: MIT](https://img.shields.io/badge/code-MIT-green)](LICENSE.md)
 [![Atlas: ODbL](https://img.shields.io/badge/atlas-ODbL--1.0-orange)](#the-reference-atlas)
-[![Tests](https://img.shields.io/badge/tests-183%20passing-brightgreen)](#validation)
+[![Tests](https://img.shields.io/badge/tests-validation-blue)](#validation)
 [![PyPI](https://img.shields.io/pypi/v/microflow-bio)](https://pypi.org/project/microflow-bio/)
 [![Open in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/dhkwnr97/MicroFlow/blob/main/notebooks/MicroFlow_Colab.ipynb)
 
@@ -332,6 +332,45 @@ abundance that could be placed on the tree; samples with less than half of their
 left out, and the report says how many.
 
 ---
+
+## How robust is the direction of change?
+
+Since 2.2.0, each genus in `taxa.parquet` has `allocation_low` and `allocation_high`.
+For tips resolved only above genus, MicroFlow varies their assignment among compatible
+reference genera, keeping total placed mass fixed. An interval spanning zero leaves the
+direction unresolved. These are sensitivity bounds, separate from sampling confidence intervals.
+
+With the two oral modules enabled, `allocation.parquet` also reports **P - U**.
+In each sample subtract the upper-GI module mass from the periodontal module mass.
+For residualised exposure $r_i$ and these masses $P_i,U_i$, the adjusted contrast is
+
+$$
+\widehat{\Delta}_{P-U}=\frac{\sum_i r_i(P_i-U_i)}{\sum_i r_i^2}.
+$$
+
+A positive estimate means the periodontal contrast exceeds the upper-GI contrast.
+The HC3 standard error uses the within-sample difference, retaining covariance.
+The result describes relative abundances and cannot establish migration from the mouth.
+
+### Predicting an independent study
+
+In an existing binary `[[contrasts]]` entry, set `stratum = "study"` (your study ID column)
+and `predict_study = true`. Use independent studies with comparable contrasts.
+Prediction requires complete study IDs, at least four eligible studies and matching adjustment sets.
+The user must verify independence. Subjects and technical batches are unsuitable study IDs.
+
+The optional `prediction.parquet` stores $\widehat f_{new}=0.5\widehat f$ by edge.
+The measured flow, tests and atlas comparisons stay unchanged. Compare `loso_kr_raw`
+and `loso_kr_half` in `summary.json` using the leave-one-study-out error
+
+$$
+R(a)=\frac{1}{K}\sum_{s=1}^{K}\sum_e b_e\left|f_{se}-a\widehat f_{-s,e}\right|.
+$$
+
+Here $b_e$ is branch length and $\widehat f_{-s}$ pools the other studies with weights
+equal to their residual exposure sums of squares. Lower is better. If half has higher
+error, the raw flow predicted better in this assessment. The fixed scale is exploratory.
+See the [study benchmarks and assignment assumptions](https://github.com/dhkwnr97/MicroFlow/blob/main/docs/v2/validation/TRANSFER_2_2.md).
 
 ## Outputs in detail
 
@@ -660,7 +699,7 @@ ODbL-1.0 licence of Metalog.
 
 | Check | Result |
 |---|---|
-| Unit and property tests | 183 tests: exact identities (weighted UniFrac = $W_1$ = the transport linear programme; mass conservation; the CMH identity) and agreement with reference implementations (statsmodels OLS with HC3, SciPy's Brunner–Munzel statistic, BH and BY, the official `biom-format` writer) |
+| Unit and property tests | Exact identities (weighted UniFrac = $W_1$ = the transport linear programme; mass conservation; the CMH identity) and agreement with reference implementations (statsmodels OLS with HC3, SciPy's Brunner–Munzel statistic, BH and BY, the official `biom-format` writer) |
 | Mean tests | type I error 0.044–0.062 at the 5 % level with up to 8 covariates per study and unequal group variances |
 | Rank tests | 0.055 at the 5 % level with a four-fold difference in spread and 15 vs 60 samples |
 | Independent statistical review | two rounds by a reviewer who had not written the code; 2 critical, 5 major and 9 minor issues, all fixed ([METHODS §12–13](https://github.com/dhkwnr97/MicroFlow/blob/main/docs/v2/METHODS.md)) |

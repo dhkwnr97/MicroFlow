@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.2.0 (2026-12-22)
+
+* Added genus and module assignment bounds for unresolved placements.
+* Added the within-sample periodontal minus upper-GI contrast with HC3 uncertainty.
+* Added optional study prediction with fixed half shrinkage and raw versus half
+  leave-one-study-out errors. Existing inference and atlas scoring are unchanged.
+* Added [study transfer validation](docs/v2/validation/TRANSFER_2_2.md).
+
 ## 2.1.1 (2026-12-11)
 
 * `examples/toy_16s/`: the toy dataset as a 16S study (ASV table + SILVA 138 taxonomy) for

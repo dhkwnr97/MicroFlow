@@ -489,6 +489,7 @@ stores its sample identifiers and the overlap is reported.
 | 25 | (2.1) One significance level `alpha` for every decision; `fdr` defaults to it (section 4.6) | the report used 0.05 while the blinded detection rule used 0.01 |
 | 26 | (2.1) Wald intervals and minimum detectable effects for every branch and module (section 4.7) | small laboratory studies: "no difference shown" needs an effect size and a detection limit |
 | 27 | (2.1) Atlas built from all Metalog studies (`atlas_all_v2.1`, exploratory label); the discovery-half atlas is kept for the confirmatory record | the confirmatory analysis is complete; the full atlas has more studies per disease |
+| 28 | (2.2.0) Assignment bounds, direct oral contrast and optional half-scale study prediction | [Methods and validation](validation/TRANSFER_2_2.md). No change to the default estimator, testing families, nulls or decisions. |
 
 ## 13. Independent review (2026-11-30)
 

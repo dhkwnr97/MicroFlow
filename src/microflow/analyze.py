@@ -20,6 +20,7 @@ from microflow.engine.contrast import binary_label, build_design, estimate
 from microflow.engine.crossfit import crossfit_kr
 from microflow.engine.nosology import flow_distances, sqrt_pcoa
 from microflow.engine.space import TransportSpace
+from microflow.engine.transfer import transfer
 from microflow.inference.hierarchy import TaxonHierarchy, build_hierarchy
 from microflow.inference.multiplicity import (
     bh,
@@ -442,6 +443,7 @@ def analyze_contrast(
             ],
         }
     )
+    summary.update(transfer(data, des, spec, aspec, res, taxa))
     return ContrastAnalysis(
         spec,
         des.n_used,

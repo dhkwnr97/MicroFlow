@@ -54,6 +54,7 @@ class ContrastSpec(BaseModel):
     control_values: list[str] = Field(default_factory=list)
     levels: list[str] = Field(default_factory=list)
     stratum: str | None = None
+    predict_study: bool = False
     covariates: list[str] = Field(default_factory=list)
 
     @model_validator(mode="after")
@@ -64,6 +65,10 @@ class ContrastSpec(BaseModel):
             raise ValueError("ordinal contrast needs at least 3 ordered levels")
         if self.kind == "paired" and not self.stratum:
             raise ValueError("paired contrast needs stratum = subject column")
+        if self.predict_study and (self.kind != "binary" or not self.stratum):
+            raise ValueError(
+                "predict_study requires a binary contrast with independent studies as strata"
+            )
         if self.kind == "paired" and self.covariates:
             raise ValueError(
                 "paired contrasts compare each subject with itself, so subject-level covariates "

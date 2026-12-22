@@ -178,6 +178,16 @@ footer { margin-top: 50px; font-size: 12.5px; color: var(--muted); }
   <p class="muted">TreeBH selected no named taxon for this contrast.</p>
   {% endif %}
 
+  {% if c.allocation %}
+  <h3>How much does classification matter?</h3>
+  {% if c.unstable %}<p>Both signs are possible for {{ c.unstable|length }} genera. See allocation_low and allocation_high in taxa.parquet. Examples: {{ c.unstable[:6]|join(", ")|e }}.</p>{% endif %}
+  <p>Changes in relative mass (percentage points per contrast unit). P − U compares the periodontal and upper GI modules within each sample. The range varies unresolved assignments within the placed mass. It excludes sampling uncertainty and errors in the assigned higher ranks. A stable sign does not establish significance.</p>
+  <div class="table-wrap"><table><thead><tr><th>Target</th><th>Estimate</th><th>Assignment range</th><th>Sign</th><th>Direct contrast HC3 SE</th></tr></thead>
+  <tbody>{% for r in c.allocation %}<tr><td>{{ r.target|e }}</td><td>{{ "%.5g"|format(100*r.estimate) }}</td><td>{{ "%.5g"|format(100*r.low) }} to {{ "%.5g"|format(100*r.high) }}</td><td>{{ r.direction }}</td><td>{{ "%.5g"|format(100*r.se) if r.se is not none else "—" }}</td></tr>{% endfor %}</tbody></table></div>
+  {% endif %}
+  {% if c.scale is not none %}<h3>Exploratory prediction for a comparable study</h3>
+  <p>Multiply each observed edge change by {{ c.scale }} for the predicted flow. Leave-one-study-out mean tree distance (lower is better) was {{ "%.5g"|format(c.raw_loss) }} without shrinkage and {{ "%.5g"|format(c.half_loss) }} with shrinkage. {% if c.half_loss >= c.raw_loss %}<strong>Shrinkage did not improve prediction here. Prefer the unscaled flow.</strong>{% endif %} This does not change the observed effects or tests.</p>
+  {% elif c.prediction_status %}<p>{{ c.prediction_status }}</p>{% endif %}
   <h3>Predefined taxon modules</h3>
   {% if c.module_rows %}
   <div class="table-wrap"><table class="sortable">

@@ -378,6 +378,20 @@ def render_report(
                 "top_n": top_n,
                 "treebh_rows": _treebh_table(taxa, ctx),
                 "module_rows": _modules_table(modules, ctx, spec.get("modules") or {}),
+                "allocation": s.get("allocation", []),
+                "unstable": [
+                    str(v)
+                    for v in taxa.loc[
+                        (taxa["allocation_low"] < -1e-12) & (taxa["allocation_high"] > 1e-12),
+                        "taxon",
+                    ]
+                ]
+                if "allocation_low" in taxa
+                else [],
+                "scale": s.get("prediction_scale"),
+                "raw_loss": s.get("loso_kr_raw"),
+                "half_loss": s.get("loso_kr_half"),
+                "prediction_status": s.get("prediction_status"),
                 "effect_rows": _effects_table(edges, ctx),
                 "ci_level": fmt_share(1 - ctx.alpha),
                 "modules_png": plots.module_influx_png(modules, ctx) if len(modules) else None,
